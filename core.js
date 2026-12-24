@@ -30,6 +30,10 @@ function isValid(d) {
       groups.add(g.id);
     }
   }
+  if (d.manualRates !== undefined) {
+    if (!d.manualRates || typeof d.manualRates !== 'object' || !Object.entries(d.manualRates)
+        .every(([c, r]) => CURRENCIES.includes(c) && Number.isFinite(r) && r > 0)) return false;
+  }
   const ids = new Set();
   for (const w of d.wallets) {
     if (w && w.groupId !== undefined && !groups.has(w.groupId)) return false;
@@ -135,4 +139,28 @@ function sumByCurrency(wallets, bal) {
   const result = {};
   for (const w of wallets) result[w.currency] = (result[w.currency] || 0) + bal.get(w.id);
   return Object.entries(result);
+}
+
+// Відповідь НБУ: [{ cc: 'USD', rate: 41.9, exchangedate: '24.12.2026' }, …]
+function parseRates(list) {
+  if (!Array.isArray(list)) return null;
+  const rates = {};
+  let date = '';
+  for (const item of list) {
+    if (!item || item.cc === 'UAH' || !CURRENCIES.includes(item.cc) || !Number.isFinite(item.rate) || item.rate <= 0) continue;
+    rates[item.cc] = item.rate;
+    date = String(item.exchangedate || '');
+  }
+  return Object.keys(rates).length ? { date, rates } : null;
+}
+
+// Сума гаманців у гривневих копійках; null, якщо для якоїсь валюти немає курсу.
+function totalInUah(wallets, bal, rates) {
+  let total = 0;
+  for (const w of wallets) {
+    const rate = w.currency === 'UAH' ? 1 : rates[w.currency];
+    if (!rate) return null;
+    total += Math.round(bal.get(w.id) * rate);
+  }
+  return total;
 }

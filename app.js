@@ -1,6 +1,9 @@
 'use strict';
 const KEY = 'budget-data';
 const BACKUP_KEY = 'budget-last-export';
+const RATES_KEY = 'budget-rates';
+const RATES_URL = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json';
+let nbu = { date: '', rates: {} }; // останній завантажений курс НБУ
 const $ = id => document.getElementById(id);
 const opForm = $('opForm');
 const walletForm = $('walletForm');
@@ -43,6 +46,40 @@ const money = (minor, currency) =>
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const wallet = id => data.wallets.find(w => w.id === id);
+
+// Свій курс, якщо заданий, має перевагу над курсом НБУ.
+const currentRates = () => ({ ...nbu.rates, ...data.manualRates });
+
+function walletValue(w, minor) {
+  const own = money(minor, w.currency);
+  const rate = currentRates()[w.currency];
+  return w.currency === 'UAH' || !rate ? own : `${own} ≈ ${money(Math.round(minor * rate), 'UAH')}`;
+}
+
+function renderRates() {
+  const manual = data.manualRates || {};
+  const form = $('rateForm').elements;
+  for (const c of CURRENCIES.filter(c => c !== 'UAH')) {
+    form[c].value = manual[c] ? String(manual[c]).replace('.', ',') : '';
+    form[c].placeholder = nbu.rates[c] ? `НБУ: ${String(nbu.rates[c]).replace('.', ',')}` : 'курс НБУ ще не завантажено';
+  }
+  $('rateInfo').textContent = nbu.date ? `Курс НБУ на ${nbu.date}.` : 'Курс НБУ ще не завантажено.';
+}
+
+async function updateRates() {
+  $('rateInfo').textContent = 'Завантажую курс…';
+  try {
+    const response = await fetch(RATES_URL, { cache: 'no-store' });
+    const next = response.ok ? parseRates(await response.json()) : null;
+    if (!next) throw new Error('bad response');
+    nbu = next;
+    try { localStorage.setItem(RATES_KEY, JSON.stringify(next)); } catch { /* курс лишиться до закриття */ }
+    render();
+  } catch {
+    renderRates();
+    $('rateInfo').textContent += ' Не вдалося оновити.';
+  }
+}
 
 function row(title, value, onDelete) {
   const li = document.createElement('li');
@@ -113,7 +150,7 @@ function render() {
   for (const w of data.wallets) totals[w.currency] = (totals[w.currency] || 0) + bal.get(w.id);
   $('totals').replaceChildren(...Object.entries(totals).map(([c, v]) => row(c, money(v, c))));
   const grouped = data.groups.length > 0;
-  $('wallets').replaceChildren(...(grouped ? [] : data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency)))));
+  $('wallets').replaceChildren(...(grouped ? [] : data.wallets.map(w => row(w.name, walletValue(w, bal.get(w.id))))));
   $('walletGroups').replaceChildren(...(grouped ? groupBlocks('home', data.wallets, bal) : []));
   $('noWallets').hidden = data.wallets.length > 0;
   $('walletSettings').replaceChildren(...data.wallets.map(w => {
@@ -155,6 +192,7 @@ function render() {
   }
   fillParents();
 
+  renderRates();
   renderOps();
   fill(opForm.elements.walletId);
   fill(opForm.elements.toWalletId);
@@ -244,7 +282,7 @@ function renderBalance(walletId, from, to) {
     let blocks = data.groups.length ? groupBlocks(id, wallets, bal) : [];
     if (!data.groups.length && wallets.length) {
       const list = element('ul');
-      list.append(...wallets.map(w => row(w.name, money(bal.get(w.id), w.currency))));
+      list.append(...wallets.map(w => row(w.name, walletValue(w, bal.get(w.id)))));
       blocks = [list];
     }
     $(id).replaceChildren(...(blocks.length ? [element('h3', '', title), ...blocks] : []));
@@ -259,11 +297,14 @@ function groupBlocks(prefix, wallets, bal) {
     details.open = openLists.has(key);
     details.ontoggle = () => { if (details.open) openLists.add(key); else openLists.delete(key); };
     const summary = element('summary');
-    const total = sumByCurrency(group.wallets, bal).map(([c, v]) => money(v, c)).join(' · ');
+    // Без курсу показуємо суми окремо по валютах, щоб нічого не загубити.
+    const uah = totalInUah(group.wallets, bal, currentRates());
+    const total = uah === null ? sumByCurrency(group.wallets, bal).map(([c, v]) => money(v, c)).join(' · ')
+      : (group.wallets.some(w => w.currency !== 'UAH') ? '≈ ' : '') + money(uah, 'UAH');
     summary.append(element('span', '', group.name), element('b', '', total));
     const list = element('ul');
     list.append(...group.wallets.map(w => {
-      const li = row(w.name, money(bal.get(w.id), w.currency));
+      const li = row(w.name, walletValue(w, bal.get(w.id)));
       li.classList.add('child');
       return li;
     }));
@@ -426,6 +467,21 @@ for (const button of document.querySelectorAll('nav button')) {
   };
 }
 
+$('rateForm').onsubmit = e => {
+  e.preventDefault();
+  if (locked) return;
+  const manualRates = {};
+  for (const c of CURRENCIES.filter(c => c !== 'UAH')) {
+    const text = e.target.elements[c].value.trim().replace(',', '.');
+    if (!text) continue;
+    if (!/^\d{1,6}(\.\d{1,6})?$/.test(text) || !(Number(text) > 0)) return showAlert(`Перевірте курс ${c}.`);
+    manualRates[c] = Number(text);
+  }
+  save({ ...data, manualRates });
+};
+$('rateBtn').onclick = updateRates;
+window.addEventListener('online', updateRates);
+
 groupForm.onsubmit = e => {
   e.preventDefault();
   if (locked) return;
@@ -527,8 +583,13 @@ $('importInput').onchange = async e => {
 };
 
 load();
+try {
+  const saved = JSON.parse(localStorage.getItem(RATES_KEY));
+  if (saved && saved.rates) nbu = saved;
+} catch { /* пошкоджений кеш курсу замінить наступне завантаження */ }
 opForm.elements.date.value = today();
 calMonth = today().slice(0, 7);
 render();
+updateRates();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

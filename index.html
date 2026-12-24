@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://bank.gov.ua">
 <title>Бюджет</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -90,6 +90,17 @@
 <form id="groupForm">
 <label>Назва групи <input name="name" required maxlength="40"></label>
 <button>Додати групу</button>
+</form></section>
+
+<section><h2>Курс валют</h2>
+<p id="rateInfo" role="status"></p>
+<button type="button" id="rateBtn">Оновити курс</button>
+<form id="rateForm">
+<label>USD, свій курс у гривнях <input name="USD" inputmode="decimal"></label>
+<label>EUR, свій курс у гривнях <input name="EUR" inputmode="decimal"></label>
+<label>PLN, свій курс у гривнях <input name="PLN" inputmode="decimal"></label>
+<label>GBP, свій курс у гривнях <input name="GBP" inputmode="decimal"></label>
+<button>Зберегти свій курс</button>
 </form></section>
 
 <section><h2>Категорії</h2>
