@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Бюджет</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Бюджет">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Бюджет</h1>
+<p id="alert" role="alert" hidden></p>
+
+<section><h2>Разом</h2><ul id="totals"></ul></section>
+
+<section><h2>Гаманці</h2><ul id="wallets"></ul>
+<details><summary>Додати гаманець</summary>
+<form id="walletForm">
+<label>Назва <input name="name" required maxlength="40"></label>
+<label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option><option>GBP</option></select></label>
+<label>Початковий залишок <input name="initial" inputmode="decimal" value="0"></label>
+<button>Додати</button>
+</form></details></section>
+
+<section><h2>Нова операція</h2>
+<form id="opForm">
+<label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
+<label><span id="fromLabel">Гаманець</span> <select name="walletId" required></select></label>
+<label>Сума <input name="amount" inputmode="decimal" required></label>
+<label class="transfer" hidden>Куди <select name="toWalletId"></select></label>
+<label class="exchange" hidden>Скільки зараховано <input name="toAmount" inputmode="decimal"></label>
+<label>Дата <input type="date" name="date" required></label>
+<label>Нотатка <input name="note" maxlength="100"></label>
+<button>Зберегти</button>
+</form></section>
+
+<section><h2>Операції</h2><ul id="ops"></ul></section>
+
+<section><h2>Резервна копія</h2>
+<p id="backupInfo"></p>
+<button type="button" id="exportBtn">Експортувати</button>
+<label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
+</section>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

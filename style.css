@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; font: 16px/1.4 -apple-system, system-ui, sans-serif; }
+body { margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+main { max-width: 34rem; margin: 0 auto; padding: 1rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; gap: .5rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid #8884; }
+li span { flex: 1; overflow-wrap: anywhere; }
+form { display: grid; gap: .6rem; margin-top: .6rem; }
+label { display: grid; gap: .2rem; }
+[hidden] { display: none !important; }
+input, select, button { font: inherit; padding: .6rem; border-radius: .5rem; border: 1px solid #8886; min-width: 0; }
+button { background: #1f6f5c; color: #fff; border: 0; }
+button.del { background: transparent; color: inherit; min-width: 2.75rem; min-height: 2.75rem; }
+summary { padding: .6rem 0; }
+.file { margin-top: .8rem; }
+#alert { background: #b3261e; color: #fff; padding: .7rem; border-radius: .5rem; position: sticky; top: env(safe-area-inset-top); }
