@@ -27,9 +27,20 @@ function isValid(d) {
         !CURRENCIES.includes(w.currency) || !Number.isSafeInteger(w.initial)) return false;
     ids.add(w.id);
   }
+  // Категорій немає в копіях, зроблених першою версією.
+  const categories = new Map();
+  if (d.categories !== undefined) {
+    if (!Array.isArray(d.categories)) return false;
+    for (const c of d.categories) {
+      if (!c || typeof c.id !== 'string' || categories.has(c.id) || typeof c.name !== 'string' ||
+          (c.type !== 'expense' && c.type !== 'income')) return false;
+      categories.set(c.id, c.type);
+    }
+  }
   const positive = n => Number.isSafeInteger(n) && n > 0;
   return d.ops.every(o => o && typeof o.id === 'string' && ids.has(o.walletId) && positive(o.amount) &&
     /^\d{4}-\d{2}-\d{2}$/.test(o.date) && typeof o.note === 'string' &&
+    (o.categoryId === undefined || categories.get(o.categoryId) === o.type) &&
     (o.type === 'income' || o.type === 'expense' ||
       (o.type === 'transfer' && ids.has(o.toWalletId) && o.toWalletId !== o.walletId && positive(o.toAmount))));
 }

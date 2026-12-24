@@ -32,6 +32,7 @@
 <form id="opForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
 <label><span id="fromLabel">Гаманець</span> <select name="walletId" required></select></label>
+<label class="category">Категорія <select name="categoryId"></select></label>
 <label>Сума <input name="amount" inputmode="decimal" required></label>
 <label class="transfer" hidden>Куди <select name="toWalletId"></select></label>
 <label class="exchange" hidden>Скільки зараховано <input name="toAmount" inputmode="decimal"></label>
@@ -39,6 +40,17 @@
 <label>Нотатка <input name="note" maxlength="100"></label>
 <button>Зберегти</button>
 </form></section>
+
+<section><h2>Категорії</h2>
+<details><summary>Налаштувати категорії</summary>
+<form id="categoryForm">
+<label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option></select></label>
+<label>Назва <input name="name" required maxlength="40"></label>
+<button>Додати категорію</button>
+</form>
+<h3>Витрати</h3><ul id="expenseCategories"></ul>
+<h3>Доходи</h3><ul id="incomeCategories"></ul>
+</details></section>
 
 <section><h2>Операції</h2><ul id="ops"></ul></section>
 

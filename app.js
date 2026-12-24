@@ -4,7 +4,8 @@ const BACKUP_KEY = 'budget-last-export';
 const $ = id => document.getElementById(id);
 const opForm = $('opForm');
 const walletForm = $('walletForm');
-let data = { version: 1, wallets: [], ops: [] };
+const categoryForm = $('categoryForm');
+let data = { version: 1, wallets: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
 
 function showAlert(text) { $('alert').textContent = text; $('alert').hidden = !text; }
@@ -15,7 +16,7 @@ function load() {
     if (raw === null) return;
     const parsed = JSON.parse(raw);
     if (!isValid(parsed)) throw new Error('invalid');
-    data = parsed;
+    data = { categories: [], ...parsed };
   } catch {
     locked = true;
     showAlert('Не вдалося прочитати збережені дані. Вони не змінені. Відновіть їх із резервної копії.');
@@ -25,7 +26,7 @@ function load() {
 function save(next) {
   try { localStorage.setItem(KEY, JSON.stringify(next)); }
   catch { showAlert('Не вдалося зберегти: сховище недоступне або переповнене.'); return false; }
-  data = next;
+  data = { categories: [], ...next };
   showAlert('');
   render();
   return true;
@@ -58,6 +59,18 @@ function fill(select) {
   if (wallet(old)) select.value = old;
 }
 
+const category = id => data.categories.find(c => c.id === id);
+const sortedCategories = type =>
+  data.categories.filter(c => c.type === type).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+
+function fillCategories() {
+  const select = opForm.elements.categoryId;
+  const old = select.value;
+  const list = sortedCategories(opForm.elements.type.value);
+  select.replaceChildren(new Option('Без категорії', ''), ...list.map(c => new Option(c.name, c.id)));
+  if (list.some(c => c.id === old)) select.value = old;
+}
+
 function syncForm() {
   const f = opForm.elements;
   const transfer = f.type.value === 'transfer';
@@ -71,6 +84,8 @@ function syncForm() {
   document.querySelector('.exchange').hidden = !exchange;
   f.toAmount.required = !!exchange;
   $('fromLabel').textContent = transfer ? 'Звідки' : 'Гаманець';
+  document.querySelector('.category').hidden = transfer;
+  fillCategories();
 }
 
 function render() {
@@ -85,6 +100,15 @@ function render() {
       save({ ...data, wallets: data.wallets.filter(x => x.id !== w.id) });
   })));
 
+  for (const type of ['expense', 'income']) {
+    $(type + 'Categories').replaceChildren(...sortedCategories(type).map(c => row(c.name, '', () => {
+      if (data.ops.some(o => o.categoryId === c.id))
+        return showAlert('Ця категорія вже є в операціях. Спочатку видаліть їх.');
+      if (confirm(`Видалити категорію «${c.name}»?`))
+        save({ ...data, categories: data.categories.filter(x => x.id !== c.id) });
+    })));
+  }
+
   const sorted = [...data.ops].reverse().sort((a, b) => b.date.localeCompare(a.date));
   $('ops').replaceChildren(...sorted.map(o => {
     const from = wallet(o.walletId), to = wallet(o.toWalletId);
@@ -95,6 +119,7 @@ function render() {
       value = money(o.amount, from.currency) +
         (from.currency !== to.currency ? ' → ' + money(o.toAmount, to.currency) : '');
     }
+    if (o.categoryId) title += ' · ' + category(o.categoryId).name;
     if (o.note) title += ' · ' + o.note;
     return row(title, value, () => {
       if (confirm('Видалити цю операцію?')) save({ ...data, ops: data.ops.filter(x => x.id !== o.id) });
@@ -118,6 +143,18 @@ walletForm.onsubmit = e => {
   if (save({ ...data, wallets: [...data.wallets, { id: newId(), name, currency: f.currency.value, initial }] })) walletForm.reset();
 };
 
+categoryForm.onsubmit = e => {
+  e.preventDefault();
+  if (locked) return;
+  const f = categoryForm.elements;
+  const name = f.name.value.trim();
+  const type = f.type.value;
+  if (!name) return showAlert('Вкажіть назву категорії.');
+  if (data.categories.some(c => c.type === type && c.name.toLowerCase() === name.toLowerCase()))
+    return showAlert('Така категорія вже є.');
+  if (save({ ...data, categories: [...data.categories, { id: newId(), name, type }] })) f.name.value = '';
+};
+
 opForm.onsubmit = e => {
   e.preventDefault();
   if (locked) return;
@@ -134,6 +171,7 @@ opForm.onsubmit = e => {
     op.toAmount = to.currency === from.currency ? amount : parseAmount(f.toAmount.value);
     if (!(op.toAmount > 0)) return showAlert('Вкажіть, скільки зараховано.');
   }
+  if (op.type !== 'transfer' && f.categoryId.value) op.categoryId = f.categoryId.value;
   if (save({ ...data, ops: [...data.ops, op] })) { f.amount.value = f.toAmount.value = f.note.value = ''; }
 };
 opForm.onchange = syncForm;
