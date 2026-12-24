@@ -35,6 +35,11 @@ button.day small { font-size: .68rem; white-space: nowrap; letter-spacing: -.02e
 @media (prefers-color-scheme: dark) { .income { color: #6fd58c; } .expense { color: #ff8a80; } }
 button.secondary { background: transparent; color: inherit; border: 1px solid #8886; }
 #addOnDay { width: 100%; margin-top: .6rem; }
+#scopeTitle { color: #1f6f5c; }
+li.income span, li.expense span { font-weight: 600; }
+summary.income, summary.expense, #opsCount { font-weight: 600; }
+@media (prefers-color-scheme: dark) { #scopeTitle { color: #6cc9b3; } }
+#balance { margin-top: .75rem; }
 li.child { padding-left: 1.25rem; font-size: .92rem; }
 li.child b { font-weight: 400; }
 li.month { display: block; }

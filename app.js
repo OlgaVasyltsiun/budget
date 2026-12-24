@@ -9,6 +9,7 @@ const filterForm = $('filterForm');
 let view = 'days';
 let calMonth = '';
 let selectedDay = '';
+const openLists = new Set(); // які списки категорій користувач розгорнув
 let data = { version: 1, wallets: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
 
@@ -163,7 +164,11 @@ function element(tag, className, text) {
 function totalRows(ops) {
   const totals = totalsByCurrency(ops, currencyOf);
   return [['income', 'Доходи'], ['expense', 'Витрати']].flatMap(([type, label]) =>
-    Object.entries(totals[type]).map(([c, v]) => row(label, money(v, c))));
+    Object.entries(totals[type]).map(([c, v]) => {
+      const li = row(label, money(v, c));
+      li.classList.add(type);
+      return li;
+    }));
 }
 
 function opRow(o) {
@@ -196,10 +201,31 @@ function renderBreakdown(ops) {
           list.append(li);
         }
       }
-      blocks.push(element('h3', '', `${label} за категоріями, ${currency}`), list);
+      const key = type + currency;
+      const details = element('details');
+      details.open = openLists.has(key);
+      details.ontoggle = () => { if (details.open) openLists.add(key); else openLists.delete(key); };
+      details.append(element('summary', type, `${label} за категоріями, ${currency}`), list);
+      blocks.push(details);
     }
   }
   $('breakdown').replaceChildren(...blocks);
+}
+
+// Залишок на початок і на кінець показаного періоду. Фільтр за типом на нього не впливає.
+function renderBalance(walletId, from, to) {
+  const wallets = data.wallets.filter(w => !walletId || w.id === walletId);
+  const sums = keep => {
+    const bal = balances({ wallets: data.wallets, ops: data.ops.filter(keep) });
+    const result = {};
+    for (const w of wallets) result[w.currency] = (result[w.currency] || 0) + bal.get(w.id);
+    return Object.entries(result);
+  };
+  const before = sums(o => from !== '' && o.date < from);
+  const after = sums(o => to === '' || o.date <= to);
+  $('balance').replaceChildren(
+    ...before.map(([c, v]) => row('Залишок до', money(v, c))),
+    ...after.map(([c, v]) => row('Залишок після', money(v, c))));
 }
 
 function renderCalendar(ops, currency) {
@@ -295,14 +321,15 @@ function renderOps() {
     }
   }
   if (view === 'months') renderMonths(shown);
+  const oneDay = days && selectedDay;
+  renderBalance(select.value, oneDay ? selectedDay : range.from, oneDay ? selectedDay : range.to);
   $('addOnDay').hidden = !days || !selectedDay || $('newOp').parentElement.id === 'dayOpSlot';
   if (selectedDay) $('addOnDay').textContent = '+ Додати операцію за ' + shortDate(selectedDay);
 
   $('scopeTitle').textContent = title;
   $('summary').replaceChildren(...totalRows(shown));
   renderBreakdown(shown);
-  $('opsCount').textContent = shown.length ? `Операцій: ${shown.length}` : 'Операцій немає.';
-  $('ops').hidden = view === 'months';
+  $('opsCount').textContent = `Список операцій (${shown.length})`;
   const sorted = [...shown].reverse().sort((a, b) => b.date.localeCompare(a.date));
   $('ops').replaceChildren(...sorted.map(opRow));
 }

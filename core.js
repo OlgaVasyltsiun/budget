@@ -53,8 +53,6 @@ function periodRange(period, today, from, to) {
   const [y, m, d] = today.split('-').map(Number);
   const iso = date => date.toISOString().slice(0, 10);
   const day = (year, month, date) => iso(new Date(Date.UTC(year, month, date)));
-  if (period === 'today') return { from: today, to: today };
-  if (period === 'week') return { from: day(y, m - 1, d - 6), to: today };
   if (period === 'month') return { from: day(y, m - 1, 1), to: day(y, m, 0) };
   if (period === 'prevMonth') return { from: day(y, m - 2, 1), to: day(y, m - 1, 0) };
   if (period === 'year') return { from: `${y}-01-01`, to: `${y}-12-31` };
