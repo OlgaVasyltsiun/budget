@@ -78,7 +78,10 @@ button.day.today .number { background: CanvasText; color: Canvas; padding-left: 
 .sumRow b { text-align: right; font-weight: 500; font-size: .9rem; }
 .sumRow small { display: block; font-size: .75rem; opacity: .65; color: CanvasText; }
 .sumRow.monthRow .title { font-weight: 700; }
-.sumRow.weekRow .title { padding-left: 1.5rem; }
+.sumRow.weekRow .title { padding-left: .5rem; }
+.weekCategories { padding: 0 0 .5rem 1.5rem; border-bottom: 1px solid #8884; }
+.weekCategories h3 { margin: .6rem 0 0; }
+#months .weekCategories li { display: flex; padding: .35rem 0; border-bottom: 1px solid #8883; }
 .sumRow.current { background: #ff5f5226; }
 #months li, li.dayBlock { display: block; border: 0; padding: 0; }
 li.dayBlock > .sumRow { font-weight: 600; margin-top: .5rem; }

@@ -15,6 +15,7 @@ let calMonth = '';
 let sheetDay = ''; // день, відкритий у віконці
 let currency = 'UAH'; // валюта сум на вкладці «Операції»
 const openMonths = new Set();
+const openWeeks = new Set();
 const openLists = new Set(); // які списки категорій користувач розгорнув
 let data = { version: 1, wallets: [], groups: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
@@ -481,6 +482,26 @@ function periodButton(title, subtitle, ops, className) {
   return button;
 }
 
+function weekCategories(ops) {
+  const box = element('div', 'weekCategories');
+  for (const [type, label] of [['income', 'Доходи'], ['expense', 'Витрати']]) {
+    const groups = categoryBreakdown(ops, data.categories, currencyOf, type, currency);
+    if (!groups.length) continue;
+    const list = element('ul');
+    for (const group of groups) {
+      list.append(row(group.name, money(group.total, currency)));
+      for (const child of group.children) {
+        const li = row(child.name, money(child.total, currency));
+        li.classList.add('child');
+        list.append(li);
+      }
+    }
+    box.append(element('h3', type, label), list);
+  }
+  if (!box.children.length) box.append(element('p', '', `Доходів і витрат у ${currency} за цей тиждень немає.`));
+  return box;
+}
+
 function renderMonths() {
   const year = calMonth.slice(0, 4);
   const ops = filtered();
@@ -495,14 +516,19 @@ function renderMonths() {
     head.setAttribute('aria-expanded', openMonths.has(month));
     head.onclick = () => { if (!openMonths.delete(month)) openMonths.add(month); renderOps(); };
     li.append(head);
-    // Тижні розгорнутого місяця; натискання відкриває календар.
-    if (openMonths.has(month)) li.append(...[...weeks].reverse().map(week => {
-      const current = week.includes(today());
-      const button = periodButton(`${dayMonth(week[0])} – ${dayMonth(week[6])}`, '',
-        ops.filter(o => o.date >= week[0] && o.date <= week[6]), current ? 'weekRow current' : 'weekRow');
-      button.onclick = () => { calMonth = month; setView('calendar'); };
-      return button;
-    }));
+    // Тижні розгорнутого місяця; натискання на тиждень показує його категорії.
+    if (openMonths.has(month)) for (const week of [...weeks].reverse()) {
+      // Тиждень на межі місяців є в обох, тому розгортається окремо в кожному.
+      const key = month + ':' + week[0];
+      const weekOps = ops.filter(o => o.date >= week[0] && o.date <= week[6]);
+      const button = periodButton(`${openWeeks.has(key) ? '▾' : '▸'} ${dayMonth(week[0])} – ${dayMonth(week[6])}`, '',
+        weekOps, week.includes(today()) ? 'weekRow current' : 'weekRow');
+      button.dataset.week = key;
+      button.setAttribute('aria-expanded', openWeeks.has(key));
+      button.onclick = () => { if (!openWeeks.delete(key)) openWeeks.add(key); renderOps(); };
+      li.append(button);
+      if (openWeeks.has(key)) li.append(weekCategories(weekOps));
+    }
     return li;
   }));
 }
