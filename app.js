@@ -240,9 +240,14 @@ function renderBalance(walletId, from, to) {
     ['balanceAfter', 'Залишок після', o => to === '' || o.date <= to]
   ]) {
     const bal = balances({ wallets: data.wallets, ops: data.ops.filter(keep) });
-    const list = element('ul');
-    list.append(...sumByCurrency(wallets, bal).map(([c, v]) => row(title, money(v, c))));
-    $(id).replaceChildren(list, ...(data.groups.length ? groupBlocks(id, wallets, bal) : []));
+    // Без груп показуємо самі гаманці, щоб блок не був порожнім.
+    let blocks = data.groups.length ? groupBlocks(id, wallets, bal) : [];
+    if (!data.groups.length && wallets.length) {
+      const list = element('ul');
+      list.append(...wallets.map(w => row(w.name, money(bal.get(w.id), w.currency))));
+      blocks = [list];
+    }
+    $(id).replaceChildren(...(blocks.length ? [element('h3', '', title), ...blocks] : []));
   }
 }
 
