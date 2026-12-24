@@ -76,19 +76,17 @@
 </div>
 
 <div id="settings" hidden>
-<section><h2>Гаманці</h2><ul id="walletSettings"></ul>
+<section><h2>Гаманці за групами</h2><div id="walletSettings"></div>
 <details><summary>Додати гаманець</summary>
 <form id="walletForm">
 <label>Назва <input name="name" required maxlength="40"></label>
-<label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option><option>GBP</option></select></label>
+<label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
 <label>Початковий залишок <input name="initial" inputmode="decimal" value="0"></label>
 <label>Група <select name="groupId"></select></label>
 <button>Додати</button>
-</form></details></section>
-
-<section><h2>Групи гаманців</h2><ul id="groupSettings"></ul>
+</form></details>
 <form id="groupForm">
-<label>Назва групи <input name="name" required maxlength="40"></label>
+<label>Нова група <input name="name" required maxlength="40"></label>
 <button>Додати групу</button>
 </form></section>
 
@@ -99,7 +97,6 @@
 <label>USD, свій курс у гривнях <input name="USD" inputmode="decimal"></label>
 <label>EUR, свій курс у гривнях <input name="EUR" inputmode="decimal"></label>
 <label>PLN, свій курс у гривнях <input name="PLN" inputmode="decimal"></label>
-<label>GBP, свій курс у гривнях <input name="GBP" inputmode="decimal"></label>
 <button>Зберегти свій курс</button>
 </form></section>
 

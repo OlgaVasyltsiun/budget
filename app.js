@@ -25,7 +25,7 @@ function load() {
     if (raw === null) return;
     const parsed = JSON.parse(raw);
     if (!isValid(parsed)) throw new Error('invalid');
-    data = { groups: [], categories: [], ...parsed };
+    data = ensureGroups(parsed);
   } catch {
     locked = true;
     showAlert('Не вдалося прочитати збережені дані. Вони не змінені. Відновіть їх із резервної копії.');
@@ -33,9 +33,10 @@ function load() {
 }
 
 function save(next) {
+  next = ensureGroups(next);
   try { localStorage.setItem(KEY, JSON.stringify(next)); }
   catch { showAlert('Не вдалося зберегти: сховище недоступне або переповнене.'); return false; }
-  data = { groups: [], categories: [], ...next };
+  data = next;
   showAlert('');
   render();
   return true;
@@ -59,7 +60,7 @@ function walletValue(w, minor) {
 function renderRates() {
   const manual = data.manualRates || {};
   const form = $('rateForm').elements;
-  for (const c of CURRENCIES.filter(c => c !== 'UAH')) {
+  for (const c of RATE_CURRENCIES) {
     form[c].value = manual[c] ? String(manual[c]).replace('.', ',') : '';
     form[c].placeholder = nbu.rates[c] ? `НБУ: ${String(nbu.rates[c]).replace('.', ',')}` : 'курс НБУ ще не завантажено';
   }
@@ -153,26 +154,7 @@ function render() {
   $('wallets').replaceChildren(...(grouped ? [] : data.wallets.map(w => row(w.name, walletValue(w, bal.get(w.id))))));
   $('walletGroups').replaceChildren(...(grouped ? groupBlocks('home', data.wallets, bal) : []));
   $('noWallets').hidden = data.wallets.length > 0;
-  $('walletSettings').replaceChildren(...data.wallets.map(w => {
-    const li = row(w.name, money(bal.get(w.id), w.currency), () => {
-    if (data.ops.some(o => o.walletId === w.id || o.toWalletId === w.id))
-      return showAlert('Спочатку видаліть операції цього гаманця.');
-    if (confirm(`Видалити гаманець «${w.name}»?`))
-      save({ ...data, wallets: data.wallets.filter(x => x.id !== w.id) });
-    });
-    if (grouped) li.append(groupSelect(w));
-    return li;
-  }));
-
-  $('groupSettings').replaceChildren(...[...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
-    .map(g => row(g.name, '', () => {
-      if (!confirm(`Видалити групу «${g.name}»? Гаманці залишаться без групи.`)) return;
-      save({
-        ...data,
-        groups: data.groups.filter(x => x.id !== g.id),
-        wallets: data.wallets.map(w => w.groupId === g.id ? withGroup(w, '') : w)
-      });
-    })));
+  renderWalletSettings(bal);
   const newGroup = walletForm.elements.groupId.value;
   walletForm.elements.groupId.replaceChildren(...groupOptions());
   if (data.groups.some(g => g.id === newGroup)) walletForm.elements.groupId.value = newGroup;
@@ -313,8 +295,35 @@ function groupBlocks(prefix, wallets, bal) {
   });
 }
 
-const groupOptions = () => [new Option('Без групи', ''),
-  ...[...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'uk')).map(g => new Option(g.name, g.id))];
+const sortedGroups = () => [...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+// Поки груп немає, перший гаманець потрапить у групу «Інші».
+const groupOptions = () => data.groups.length ? sortedGroups().map(g => new Option(g.name, g.id))
+  : [new Option(DEFAULT_GROUP, '')];
+
+// Усі групи, і порожні теж, а всередині кожної її гаманці.
+function renderWalletSettings(bal) {
+  $('walletSettings').replaceChildren(...sortedGroups().map(g => {
+    const wallets = data.wallets.filter(w => w.groupId === g.id);
+    const title = row(g.name, '', () => {
+      if (wallets.length) return showAlert('Спочатку перенесіть гаманці в іншу групу або видаліть їх.');
+      if (confirm(`Видалити групу «${g.name}»?`)) save({ ...data, groups: data.groups.filter(x => x.id !== g.id) });
+    });
+    title.classList.add('groupTitle');
+    const list = element('ul');
+    list.append(title, ...wallets.map(w => {
+      const li = row(w.name, money(bal.get(w.id), w.currency), () => {
+        if (data.ops.some(o => o.walletId === w.id || o.toWalletId === w.id))
+          return showAlert('Спочатку видаліть операції цього гаманця.');
+        if (confirm(`Видалити гаманець «${w.name}»?`))
+          save({ ...data, wallets: data.wallets.filter(x => x.id !== w.id) });
+      });
+      li.classList.add('child');
+      if (data.groups.length > 1) li.append(groupSelect(w));
+      return li;
+    }));
+    return list;
+  }));
+}
 
 function withGroup(w, groupId) {
   const next = { ...w, groupId };
@@ -471,7 +480,8 @@ $('rateForm').onsubmit = e => {
   e.preventDefault();
   if (locked) return;
   const manualRates = {};
-  for (const c of CURRENCIES.filter(c => c !== 'UAH')) {
+  if (data.manualRates && data.manualRates.GBP) manualRates.GBP = data.manualRates.GBP;
+  for (const c of RATE_CURRENCIES) {
     const text = e.target.elements[c].value.trim().replace(',', '.');
     if (!text) continue;
     if (!/^\d{1,6}(\.\d{1,6})?$/.test(text) || !(Number(text) > 0)) return showAlert(`Перевірте курс ${c}.`);

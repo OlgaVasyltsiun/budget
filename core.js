@@ -1,6 +1,9 @@
 'use strict';
 // Суми зберігаються цілими числами в копійках, щоб не було похибок округлення.
+// GBP більше не пропонується, але старі гаманці й копії з ним мають відкриватися.
 const CURRENCIES = ['UAH', 'USD', 'EUR', 'PLN', 'GBP'];
+const RATE_CURRENCIES = ['USD', 'EUR', 'PLN'];
+const DEFAULT_GROUP = 'Інші';
 
 function parseAmount(text) {
   const s = String(text).replace(/\s/g, '').replace(',', '.');
@@ -163,4 +166,17 @@ function totalInUah(wallets, bal, rates) {
     total += Math.round(bal.get(w.id) * rate);
   }
   return total;
+}
+
+// Кожен гаманець має бути в групі: гаманці без групи переходять у «Інші».
+function ensureGroups(data) {
+  const full = { groups: [], categories: [], ...data };
+  if (full.wallets.every(w => w.groupId)) return full;
+  let group = full.groups.find(g => g.name === DEFAULT_GROUP);
+  const groups = [...full.groups];
+  if (!group) {
+    group = { id: groups.some(g => g.id === 'default') ? 'default-' + groups.length : 'default', name: DEFAULT_GROUP };
+    groups.push(group);
+  }
+  return { ...full, groups, wallets: full.wallets.map(w => w.groupId ? w : { ...w, groupId: group.id }) };
 }
