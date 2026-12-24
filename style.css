@@ -17,7 +17,7 @@ summary { padding: .6rem 0; }
 nav { display: flex; gap: .5rem; margin-bottom: 1rem; }
 nav button { flex: 1; background: transparent; color: inherit; border: 1px solid #8886; }
 nav button[aria-pressed="true"] { background: #1f6f5c; color: #fff; border-color: #1f6f5c; }
-nav button { padding-inline: .2rem; font-size: .9rem; min-width: 0; }
+nav button { flex: 1 1 auto; padding-inline: .2rem; font-size: .85rem; white-space: nowrap; min-width: 0; }
 .views { display: flex; gap: .5rem; }
 .views button, button.day { background: transparent; color: inherit; border: 1px solid #8886; }
 .views button { flex: 1; padding-inline: .2rem; }

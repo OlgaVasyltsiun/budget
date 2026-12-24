@@ -17,12 +17,12 @@
 <h1>Бюджет</h1>
 <p id="alert" role="alert" hidden></p>
 <nav>
-<button type="button" data-tab="home" aria-pressed="true">Головна</button>
-<button type="button" data-tab="history" aria-pressed="false">Операції</button>
+<button type="button" data-tab="history" aria-pressed="true">Операції</button>
+<button type="button" data-tab="home" aria-pressed="false">Основні дані</button>
 <button type="button" data-tab="settings" aria-pressed="false">Налаштування</button>
 </nav>
 
-<div id="home">
+<div id="home" hidden>
 <section><h2>Разом</h2><ul id="totals"></ul></section>
 
 <section><h2>Гаманці</h2><ul id="wallets"></ul>
@@ -45,7 +45,7 @@
 
 </div>
 
-<div id="history" hidden>
+<div id="history">
 <div class="views" role="group" aria-label="Відображення">
 <button type="button" data-view="days" aria-pressed="true">По днях</button>
 <button type="button" data-view="months" aria-pressed="false">По місяцях</button>
