@@ -16,17 +16,16 @@
 <main>
 <h1>Бюджет</h1>
 <p id="alert" role="alert" hidden></p>
+<nav>
+<button type="button" data-tab="home" aria-pressed="true">Головна</button>
+<button type="button" data-tab="settings" aria-pressed="false">Налаштування</button>
+</nav>
 
+<div id="home">
 <section><h2>Разом</h2><ul id="totals"></ul></section>
 
 <section><h2>Гаманці</h2><ul id="wallets"></ul>
-<details><summary>Додати гаманець</summary>
-<form id="walletForm">
-<label>Назва <input name="name" required maxlength="40"></label>
-<label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option><option>GBP</option></select></label>
-<label>Початковий залишок <input name="initial" inputmode="decimal" value="0"></label>
-<button>Додати</button>
-</form></details></section>
+<p id="noWallets" hidden>Додайте перший гаманець у вкладці «Налаштування».</p></section>
 
 <section><h2>Нова операція</h2>
 <form id="opForm">
@@ -41,6 +40,29 @@
 <button>Зберегти</button>
 </form></section>
 
+<section><h2>Операції</h2>
+<form id="filterForm">
+<label>Показати <select name="type"><option value="">Усі операції</option><option value="expense">Витрати</option><option value="income">Доходи</option><option value="transfer">Перекази</option></select></label>
+<label>Гаманець <select name="walletId"></select></label>
+<label>Період <select name="period"><option value="all">Увесь час</option><option value="today">Сьогодні</option><option value="week">Останні 7 днів</option><option value="month">Цей місяць</option><option value="prevMonth">Минулий місяць</option><option value="year">Цей рік</option><option value="custom">Свої дати</option></select></label>
+<label class="range" hidden>З <input type="date" name="from"></label>
+<label class="range" hidden>По <input type="date" name="to"></label>
+</form>
+<ul id="summary"></ul>
+<p id="opsCount"></p>
+<ul id="ops"></ul></section>
+</div>
+
+<div id="settings" hidden>
+<section><h2>Гаманці</h2><ul id="walletSettings"></ul>
+<details><summary>Додати гаманець</summary>
+<form id="walletForm">
+<label>Назва <input name="name" required maxlength="40"></label>
+<label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option><option>GBP</option></select></label>
+<label>Початковий залишок <input name="initial" inputmode="decimal" value="0"></label>
+<button>Додати</button>
+</form></details></section>
+
 <section><h2>Категорії</h2>
 <details><summary>Налаштувати категорії</summary>
 <form id="categoryForm">
@@ -52,13 +74,12 @@
 <h3>Доходи</h3><ul id="incomeCategories"></ul>
 </details></section>
 
-<section><h2>Операції</h2><ul id="ops"></ul></section>
-
 <section><h2>Резервна копія</h2>
 <p id="backupInfo"></p>
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
+</div>
 </main>
 <script src="core.js"></script>
 <script src="app.js"></script>

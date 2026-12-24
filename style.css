@@ -14,3 +14,6 @@ button.del { background: transparent; color: inherit; min-width: 2.75rem; min-he
 summary { padding: .6rem 0; }
 .file { margin-top: .8rem; }
 #alert { background: #b3261e; color: #fff; padding: .7rem; border-radius: .5rem; position: sticky; top: env(safe-area-inset-top); }
+nav { display: flex; gap: .5rem; margin-bottom: 1rem; }
+nav button { flex: 1; background: transparent; color: inherit; border: 1px solid #8886; }
+nav button[aria-pressed="true"] { background: #1f6f5c; color: #fff; border-color: #1f6f5c; }

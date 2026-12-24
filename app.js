@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const opForm = $('opForm');
 const walletForm = $('walletForm');
 const categoryForm = $('categoryForm');
+const filterForm = $('filterForm');
 let data = { version: 1, wallets: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
 
@@ -93,7 +94,9 @@ function render() {
   const totals = {};
   for (const w of data.wallets) totals[w.currency] = (totals[w.currency] || 0) + bal.get(w.id);
   $('totals').replaceChildren(...Object.entries(totals).map(([c, v]) => row(c, money(v, c))));
-  $('wallets').replaceChildren(...data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency), () => {
+  $('wallets').replaceChildren(...data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency))));
+  $('noWallets').hidden = data.wallets.length > 0;
+  $('walletSettings').replaceChildren(...data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency), () => {
     if (data.ops.some(o => o.walletId === w.id || o.toWalletId === w.id))
       return showAlert('Спочатку видаліть операції цього гаманця.');
     if (confirm(`Видалити гаманець «${w.name}»?`))
@@ -109,7 +112,38 @@ function render() {
     })));
   }
 
-  const sorted = [...data.ops].reverse().sort((a, b) => b.date.localeCompare(a.date));
+  renderOps();
+  fill(opForm.elements.walletId);
+  fill(opForm.elements.toWalletId);
+  syncForm();
+  const last = localStorage.getItem(BACKUP_KEY);
+  $('backupInfo').textContent = last ? 'Останній експорт: ' + new Date(last).toLocaleString('uk-UA') : 'Копію ще не експортували.';
+}
+
+function renderOps() {
+  const f = filterForm.elements;
+  const select = f.walletId, old = select.value;
+  select.replaceChildren(new Option('Усі гаманці', ''), ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  if (wallet(old)) select.value = old;
+  const custom = f.period.value === 'custom';
+  for (const el of filterForm.querySelectorAll('.range')) el.hidden = !custom;
+  const range = periodRange(f.period.value, today(), f.from.value, f.to.value);
+  const shown = filterOps(data.ops, { type: f.type.value, walletId: select.value, ...range });
+
+  // Підсумки окремо по кожній валюті; перекази не є ні доходом, ні витратою.
+  const sums = [];
+  for (const [type, label] of [['income', 'Доходи'], ['expense', 'Витрати']]) {
+    const byCurrency = {};
+    for (const o of shown.filter(o => o.type === type)) {
+      const c = wallet(o.walletId).currency;
+      byCurrency[c] = (byCurrency[c] || 0) + o.amount;
+    }
+    sums.push(...Object.entries(byCurrency).map(([c, v]) => row(label, money(v, c))));
+  }
+  $('summary').replaceChildren(...sums);
+  $('opsCount').textContent = `Показано операцій: ${shown.length} з ${data.ops.length}`;
+
+  const sorted = [...shown].reverse().sort((a, b) => b.date.localeCompare(a.date));
   $('ops').replaceChildren(...sorted.map(o => {
     const from = wallet(o.walletId), to = wallet(o.toWalletId);
     let title = `${o.date.split('-').reverse().join('.')} · ${from.name}`;
@@ -126,11 +160,20 @@ function render() {
     });
   }));
 
-  fill(opForm.elements.walletId);
-  fill(opForm.elements.toWalletId);
-  syncForm();
-  const last = localStorage.getItem(BACKUP_KEY);
-  $('backupInfo').textContent = last ? 'Останній експорт: ' + new Date(last).toLocaleString('uk-UA') : 'Копію ще не експортували.';
+}
+
+filterForm.onchange = renderOps;
+filterForm.onsubmit = e => e.preventDefault();
+
+for (const button of document.querySelectorAll('nav button')) {
+  button.onclick = () => {
+    for (const other of document.querySelectorAll('nav button')) {
+      other.setAttribute('aria-pressed', other === button);
+      $(other.dataset.tab).hidden = other !== button;
+    }
+    showAlert(locked ? $('alert').textContent : '');
+    scrollTo(0, 0);
+  };
 }
 
 walletForm.onsubmit = e => {
