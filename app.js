@@ -6,11 +6,12 @@ const opForm = $('opForm');
 const walletForm = $('walletForm');
 const categoryForm = $('categoryForm');
 const filterForm = $('filterForm');
+const groupForm = $('groupForm');
 let view = 'days';
 let calMonth = '';
 let selectedDay = '';
 const openLists = new Set(); // які списки категорій користувач розгорнув
-let data = { version: 1, wallets: [], categories: [], ops: [] };
+let data = { version: 1, wallets: [], groups: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
 
 function showAlert(text) { $('alert').textContent = text; $('alert').hidden = !text; }
@@ -21,7 +22,7 @@ function load() {
     if (raw === null) return;
     const parsed = JSON.parse(raw);
     if (!isValid(parsed)) throw new Error('invalid');
-    data = { categories: [], ...parsed };
+    data = { groups: [], categories: [], ...parsed };
   } catch {
     locked = true;
     showAlert('Не вдалося прочитати збережені дані. Вони не змінені. Відновіть їх із резервної копії.');
@@ -31,7 +32,7 @@ function load() {
 function save(next) {
   try { localStorage.setItem(KEY, JSON.stringify(next)); }
   catch { showAlert('Не вдалося зберегти: сховище недоступне або переповнене.'); return false; }
-  data = { categories: [], ...next };
+  data = { groups: [], categories: [], ...next };
   showAlert('');
   render();
   return true;
@@ -111,14 +112,33 @@ function render() {
   const totals = {};
   for (const w of data.wallets) totals[w.currency] = (totals[w.currency] || 0) + bal.get(w.id);
   $('totals').replaceChildren(...Object.entries(totals).map(([c, v]) => row(c, money(v, c))));
-  $('wallets').replaceChildren(...data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency))));
+  const grouped = data.groups.length > 0;
+  $('wallets').replaceChildren(...(grouped ? [] : data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency)))));
+  $('walletGroups').replaceChildren(...(grouped ? groupBlocks('home', data.wallets, bal) : []));
   $('noWallets').hidden = data.wallets.length > 0;
-  $('walletSettings').replaceChildren(...data.wallets.map(w => row(w.name, money(bal.get(w.id), w.currency), () => {
+  $('walletSettings').replaceChildren(...data.wallets.map(w => {
+    const li = row(w.name, money(bal.get(w.id), w.currency), () => {
     if (data.ops.some(o => o.walletId === w.id || o.toWalletId === w.id))
       return showAlert('Спочатку видаліть операції цього гаманця.');
     if (confirm(`Видалити гаманець «${w.name}»?`))
       save({ ...data, wallets: data.wallets.filter(x => x.id !== w.id) });
-  })));
+    });
+    if (grouped) li.append(groupSelect(w));
+    return li;
+  }));
+
+  $('groupSettings').replaceChildren(...[...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+    .map(g => row(g.name, '', () => {
+      if (!confirm(`Видалити групу «${g.name}»? Гаманці залишаться без групи.`)) return;
+      save({
+        ...data,
+        groups: data.groups.filter(x => x.id !== g.id),
+        wallets: data.wallets.map(w => w.groupId === g.id ? withGroup(w, '') : w)
+      });
+    })));
+  const newGroup = walletForm.elements.groupId.value;
+  walletForm.elements.groupId.replaceChildren(...groupOptions());
+  if (data.groups.some(g => g.id === newGroup)) walletForm.elements.groupId.value = newGroup;
 
   for (const type of ['expense', 'income']) {
     $(type + 'Categories').replaceChildren(...categoryTree(type).map(c => {
@@ -215,17 +235,54 @@ function renderBreakdown(ops) {
 // Залишок на початок і на кінець показаного періоду. Фільтр за типом на нього не впливає.
 function renderBalance(walletId, from, to) {
   const wallets = data.wallets.filter(w => !walletId || w.id === walletId);
-  const sums = keep => {
+  for (const [id, title, keep] of [
+    ['balanceBefore', 'Залишок до', o => from !== '' && o.date < from],
+    ['balanceAfter', 'Залишок після', o => to === '' || o.date <= to]
+  ]) {
     const bal = balances({ wallets: data.wallets, ops: data.ops.filter(keep) });
-    const result = {};
-    for (const w of wallets) result[w.currency] = (result[w.currency] || 0) + bal.get(w.id);
-    return Object.entries(result);
-  };
-  const before = sums(o => from !== '' && o.date < from);
-  const after = sums(o => to === '' || o.date <= to);
-  $('balance').replaceChildren(
-    ...before.map(([c, v]) => row('Залишок до', money(v, c))),
-    ...after.map(([c, v]) => row('Залишок після', money(v, c))));
+    const list = element('ul');
+    list.append(...sumByCurrency(wallets, bal).map(([c, v]) => row(title, money(v, c))));
+    $(id).replaceChildren(list, ...(data.groups.length ? groupBlocks(id, wallets, bal) : []));
+  }
+}
+
+// Групи згорнуті; усередині кожної видно залишки її гаманців.
+function groupBlocks(prefix, wallets, bal) {
+  return walletsByGroup(wallets, data.groups).map(group => {
+    const key = prefix + ':' + group.id;
+    const details = element('details', 'group');
+    details.open = openLists.has(key);
+    details.ontoggle = () => { if (details.open) openLists.add(key); else openLists.delete(key); };
+    const summary = element('summary');
+    const total = sumByCurrency(group.wallets, bal).map(([c, v]) => money(v, c)).join(' · ');
+    summary.append(element('span', '', group.name), element('b', '', total));
+    const list = element('ul');
+    list.append(...group.wallets.map(w => {
+      const li = row(w.name, money(bal.get(w.id), w.currency));
+      li.classList.add('child');
+      return li;
+    }));
+    details.append(summary, list);
+    return details;
+  });
+}
+
+const groupOptions = () => [new Option('Без групи', ''),
+  ...[...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'uk')).map(g => new Option(g.name, g.id))];
+
+function withGroup(w, groupId) {
+  const next = { ...w, groupId };
+  if (!groupId) delete next.groupId;
+  return next;
+}
+
+function groupSelect(w) {
+  const select = element('select');
+  select.setAttribute('aria-label', 'Група гаманця ' + w.name);
+  select.append(...groupOptions());
+  select.value = w.groupId || '';
+  select.onchange = () => save({ ...data, wallets: data.wallets.map(x => x.id === w.id ? withGroup(x, select.value) : x) });
+  return select;
 }
 
 function renderCalendar(ops, currency) {
@@ -364,6 +421,15 @@ for (const button of document.querySelectorAll('nav button')) {
   };
 }
 
+groupForm.onsubmit = e => {
+  e.preventDefault();
+  if (locked) return;
+  const name = groupForm.elements.name.value.trim();
+  if (!name) return showAlert('Вкажіть назву групи.');
+  if (data.groups.some(g => g.name.toLowerCase() === name.toLowerCase())) return showAlert('Така група вже є.');
+  if (save({ ...data, groups: [...data.groups, { id: newId(), name }] })) groupForm.reset();
+};
+
 walletForm.onsubmit = e => {
   e.preventDefault();
   if (locked) return;
@@ -371,7 +437,8 @@ walletForm.onsubmit = e => {
   const name = f.name.value.trim();
   const initial = parseAmount(f.initial.value || '0');
   if (!name || initial === null) return showAlert('Перевірте назву й залишок.');
-  if (save({ ...data, wallets: [...data.wallets, { id: newId(), name, currency: f.currency.value, initial }] })) walletForm.reset();
+  const item = withGroup({ id: newId(), name, currency: f.currency.value, initial }, f.groupId.value);
+  if (save({ ...data, wallets: [...data.wallets, item] })) walletForm.reset();
 };
 
 categoryForm.elements.type.onchange = fillParents;

@@ -39,7 +39,15 @@ button.secondary { background: transparent; color: inherit; border: 1px solid #8
 li.income span, li.expense span { font-weight: 600; }
 summary.income, summary.expense, #opsCount { font-weight: 600; }
 @media (prefers-color-scheme: dark) { #scopeTitle { color: #6cc9b3; } }
-#balance { margin-top: .75rem; }
+.balance { margin: .75rem 0; }
+.balance > ul li span { font-weight: 600; }
+details.group summary { display: flex; gap: .5rem; border-bottom: 1px solid #8884; }
+details.group summary::before { content: '▸'; }
+details.group[open] summary::before { content: '▾'; }
+details.group summary span { flex: 1; overflow-wrap: anywhere; }
+details.group summary b { text-align: right; }
+#walletSettings li { flex-wrap: wrap; }
+#walletSettings select { width: 100%; }
 li.child { padding-left: 1.25rem; font-size: .92rem; }
 li.child b { font-weight: 400; }
 li.month { display: block; }

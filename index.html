@@ -25,7 +25,7 @@
 <div id="home" hidden>
 <section><h2>Разом</h2><ul id="totals"></ul></section>
 
-<section><h2>Гаманці</h2><ul id="wallets"></ul>
+<section><h2>Гаманці</h2><ul id="wallets"></ul><div id="walletGroups"></div>
 <p id="noWallets" hidden>Додайте перший гаманець у вкладці «Налаштування».</p></section>
 
 <div id="homeOpSlot"><section id="newOp"><h2 id="newOpTitle">Нова операція</h2>
@@ -67,11 +67,12 @@
 </div>
 <ul id="months"></ul>
 
+<div id="balanceBefore" class="balance"></div>
 <h2 id="scopeTitle"></h2>
 <ul id="summary"></ul>
 <div id="breakdown"></div>
-<ul id="balance"></ul>
 <details id="opsBox"><summary id="opsCount"></summary><ul id="ops"></ul></details>
+<div id="balanceAfter" class="balance"></div>
 </div>
 
 <div id="settings" hidden>
@@ -81,8 +82,15 @@
 <label>Назва <input name="name" required maxlength="40"></label>
 <label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option><option>GBP</option></select></label>
 <label>Початковий залишок <input name="initial" inputmode="decimal" value="0"></label>
+<label>Група <select name="groupId"></select></label>
 <button>Додати</button>
 </form></details></section>
+
+<section><h2>Групи гаманців</h2><ul id="groupSettings"></ul>
+<form id="groupForm">
+<label>Назва групи <input name="name" required maxlength="40"></label>
+<button>Додати групу</button>
+</form></section>
 
 <section><h2>Категорії</h2>
 <details><summary>Налаштувати категорії</summary>

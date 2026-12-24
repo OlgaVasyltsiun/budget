@@ -21,8 +21,18 @@ function balances(data) {
 // Перевіряє дані перед завантаженням, щоб пошкоджений файл не замінив записи.
 function isValid(d) {
   if (!d || d.version !== 1 || !Array.isArray(d.wallets) || !Array.isArray(d.ops)) return false;
+  // Груп гаманців немає в копіях, зроблених старішими версіями.
+  const groups = new Set();
+  if (d.groups !== undefined) {
+    if (!Array.isArray(d.groups)) return false;
+    for (const g of d.groups) {
+      if (!g || typeof g.id !== 'string' || groups.has(g.id) || typeof g.name !== 'string') return false;
+      groups.add(g.id);
+    }
+  }
   const ids = new Set();
   for (const w of d.wallets) {
+    if (w && w.groupId !== undefined && !groups.has(w.groupId)) return false;
     if (!w || typeof w.id !== 'string' || ids.has(w.id) || typeof w.name !== 'string' ||
         !CURRENCIES.includes(w.currency) || !Number.isSafeInteger(w.initial)) return false;
     ids.add(w.id);
@@ -111,4 +121,18 @@ function monthCells(month) {
 function shiftMonth(month, step) {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1 + step, 1)).toISOString().slice(0, 7);
+}
+
+// Гаманці за групами в порядку абетки; гаманці без групи йдуть останніми.
+function walletsByGroup(wallets, groups) {
+  const result = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+    .map(g => ({ id: g.id, name: g.name, wallets: wallets.filter(w => w.groupId === g.id) }));
+  result.push({ id: '', name: 'Без групи', wallets: wallets.filter(w => !w.groupId) });
+  return result.filter(g => g.wallets.length);
+}
+
+function sumByCurrency(wallets, bal) {
+  const result = {};
+  for (const w of wallets) result[w.currency] = (result[w.currency] || 0) + bal.get(w.id);
+  return Object.entries(result);
 }
