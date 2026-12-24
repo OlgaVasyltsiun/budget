@@ -28,7 +28,7 @@
 <section><h2>Гаманці</h2><ul id="wallets"></ul>
 <p id="noWallets" hidden>Додайте перший гаманець у вкладці «Налаштування».</p></section>
 
-<section><h2>Нова операція</h2>
+<div id="homeOpSlot"><section id="newOp"><h2 id="newOpTitle">Нова операція</h2>
 <form id="opForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
 <label><span id="fromLabel">Гаманець</span> <select name="walletId" required></select></label>
@@ -40,7 +40,8 @@
 <label>Нотатка <input name="note" maxlength="100"></label>
 <button>Зберегти</button>
 <p id="saved" role="status"></p>
-</form></section>
+<button type="button" id="cancelDayOp" class="secondary" hidden>Скасувати</button>
+</form></section></div>
 
 </div>
 
@@ -62,6 +63,8 @@
 <div id="calendarBox">
 <div class="monthNav"><button type="button" id="prevBtn" aria-label="Попередній місяць">‹</button><h2 id="monthTitle"></h2><button type="button" id="nextBtn" aria-label="Наступний місяць">›</button></div>
 <div id="calendar"></div>
+<button type="button" id="addOnDay" hidden></button>
+<div id="dayOpSlot"></div>
 </div>
 <ul id="months"></ul>
 

@@ -220,7 +220,7 @@ function renderCalendar(ops, currency) {
     if (expense[currency]) button.append(element('small', 'expense', '−' + compact(expense[currency])));
     // Крапка: є перекази або суми в іншій валюті.
     if (dayOps.length && !income[currency] && !expense[currency]) button.append(element('small', '', '•'));
-    button.onclick = () => { selectedDay = selectedDay === day ? '' : day; renderOps(); };
+    button.onclick = () => { closeDayForm(); selectedDay = selectedDay === day ? '' : day; renderOps(); };
     cells.push(button);
   }
   $('calendar').replaceChildren(...cells);
@@ -239,6 +239,30 @@ function renderMonths(ops) {
     li.append(open, totals);
     return li;
   }));
+}
+
+// Форма операції одна: з календаря вона тимчасово переїжджає під вибраний день.
+function closeDayForm() {
+  if ($('newOp').parentElement.id !== 'dayOpSlot') return;
+  $('homeOpSlot').append($('newOp'));
+  $('newOpTitle').textContent = 'Нова операція';
+  $('cancelDayOp').hidden = true;
+  opForm.elements.date.value = today();
+  showAlert('');
+}
+
+function openDayForm() {
+  opForm.reset();
+  opForm.elements.date.value = selectedDay;
+  fill(opForm.elements.walletId);
+  fill(opForm.elements.toWalletId);
+  syncForm();
+  $('saved').textContent = '';
+  $('newOpTitle').textContent = 'Операція за ' + shortDate(selectedDay);
+  $('cancelDayOp').hidden = false;
+  $('dayOpSlot').append($('newOp'));
+  $('addOnDay').hidden = true;
+  $('newOp').scrollIntoView({ block: 'nearest' });
 }
 
 function renderOps() {
@@ -271,6 +295,8 @@ function renderOps() {
     }
   }
   if (view === 'months') renderMonths(shown);
+  $('addOnDay').hidden = !days || !selectedDay || $('newOp').parentElement.id === 'dayOpSlot';
+  if (selectedDay) $('addOnDay').textContent = '+ Додати операцію за ' + shortDate(selectedDay);
 
   $('scopeTitle').textContent = title;
   $('summary').replaceChildren(...totalRows(shown));
@@ -282,6 +308,7 @@ function renderOps() {
 }
 
 function setView(next) {
+  closeDayForm();
   view = next;
   for (const button of document.querySelectorAll('[data-view]'))
     button.setAttribute('aria-pressed', button.dataset.view === view);
@@ -289,14 +316,18 @@ function setView(next) {
 }
 
 for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => setView(button.dataset.view);
-$('prevBtn').onclick = () => { calMonth = shiftMonth(calMonth, -1); selectedDay = ''; renderOps(); };
-$('nextBtn').onclick = () => { calMonth = shiftMonth(calMonth, 1); selectedDay = ''; renderOps(); };
+$('addOnDay').onclick = openDayForm;
+$('cancelDayOp').onclick = () => { closeDayForm(); renderOps(); };
+$('prevBtn').onclick = () => { closeDayForm(); calMonth = shiftMonth(calMonth, -1); selectedDay = ''; renderOps(); };
+$('nextBtn').onclick = () => { closeDayForm(); calMonth = shiftMonth(calMonth, 1); selectedDay = ''; renderOps(); };
 
 filterForm.onchange = renderOps;
 filterForm.onsubmit = e => e.preventDefault();
 
 for (const button of document.querySelectorAll('nav button')) {
   button.onclick = () => {
+    closeDayForm();
+    renderOps();
     for (const other of document.querySelectorAll('nav button')) {
       other.setAttribute('aria-pressed', other === button);
       $(other.dataset.tab).hidden = other !== button;
@@ -352,6 +383,13 @@ opForm.onsubmit = e => {
   if (save({ ...data, ops: [...data.ops, op] })) {
     f.amount.value = f.toAmount.value = f.note.value = '';
     $('saved').textContent = `Збережено: ${money(amount, from.currency)}, ${from.name}`;
+    if ($('newOp').parentElement.id === 'dayOpSlot') {
+      // Показуємо день, на який записано операцію, навіть якщо дату змінили у формі.
+      selectedDay = op.date;
+      calMonth = op.date.slice(0, 7);
+      closeDayForm();
+      renderOps();
+    }
   }
 };
 opForm.onchange = syncForm;
@@ -392,7 +430,6 @@ $('importInput').onchange = async e => {
 load();
 opForm.elements.date.value = today();
 calMonth = today().slice(0, 7);
-selectedDay = today();
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
