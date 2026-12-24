@@ -67,18 +67,20 @@
 </form>
 <div id="currencies" role="group" aria-label="Валюта сум"></div>
 <div id="totalsBar"></div>
+<p id="scopeName" hidden></p>
+<div id="balanceBefore" class="balance"></div>
 <ul id="days"></ul>
 <div id="calendar"></div>
 <ul id="months"></ul>
 <div id="resume">
-<div id="balanceBefore" class="balance"></div>
 <div id="breakdown"></div>
-<div id="balanceAfter" class="balance"></div>
 </div>
+<div id="balanceAfter" class="balance"></div>
 </div>
 
 <div id="settings" hidden>
 <section class="card wallets"><h2><span aria-hidden="true">👛</span> Гаманці за групами</h2><div id="walletSettings"></div>
+<label class="defaultGroup">Показувати в «Операціях» за замовчуванням <select id="defaultGroup"></select></label>
 <details class="add"><summary>➕ Додати гаманець</summary>
 <form id="walletForm">
 <label>Назва <input name="name" required maxlength="40"></label>

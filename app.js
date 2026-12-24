@@ -16,6 +16,7 @@ let sheetDay = ''; // день, відкритий у віконці
 let currency = 'UAH'; // валюта сум на вкладці «Операції»
 const openMonths = new Set();
 const openWeeks = new Set();
+let applyDefaultGroup = true; // вибрати групу за замовчуванням під час наступного показу
 const openLists = new Set(); // які списки категорій користувач розгорнув
 let data = { version: 1, wallets: [], groups: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
@@ -213,6 +214,8 @@ function render() {
   fillParents();
 
   renderRates();
+  $('defaultGroup').replaceChildren(new Option('Усі гаманці', ''), ...sortedGroups().map(g => new Option(g.name, g.id)));
+  $('defaultGroup').value = data.groups.some(g => g.id === data.defaultGroupId) ? data.defaultGroupId : '';
   renderOps();
   fill(opForm.elements.walletId);
   fill(opForm.elements.toWalletId);
@@ -312,22 +315,28 @@ function renderBreakdown(ops) {
 }
 
 // Залишок на початок і на кінець показаного періоду. Фільтр за типом на нього не впливає.
-function renderBalance(walletId, from, to) {
-  const wallets = data.wallets.filter(w => !walletId || w.id === walletId);
-  for (const [id, title, keep] of [
-    ['balanceBefore', 'Залишок до', o => from !== '' && o.date < from],
-    ['balanceAfter', 'Залишок після', o => to === '' || o.date <= to]
-  ]) {
+function renderBalance(walletIds, from, to) {
+  const [before, after] = balanceBlocks('balance', walletIds, from, to);
+  $('balanceBefore').replaceChildren(...before);
+  $('balanceAfter').replaceChildren(...after);
+}
+
+function balanceBlocks(prefix, walletIds, from, to) {
+  const wallets = data.wallets.filter(w => !walletIds || walletIds.has(w.id));
+  return [
+    ['before', 'Залишок до', o => from !== '' && o.date < from],
+    ['after', 'Залишок після', o => to === '' || o.date <= to]
+  ].map(([side, title, keep]) => {
     const bal = balances({ wallets: data.wallets, ops: data.ops.filter(keep) });
     // Без груп показуємо самі гаманці, щоб блок не був порожнім.
-    let blocks = data.groups.length ? groupBlocks(id, wallets, bal) : [];
+    let blocks = data.groups.length ? groupBlocks(prefix + side, wallets, bal) : [];
     if (!data.groups.length && wallets.length) {
       const list = element('ul');
       list.append(...wallets.map(w => row(w.name, walletValue(w, bal.get(w.id)))));
       blocks = [list];
     }
-    $(id).replaceChildren(...(blocks.length ? [element('h3', '', title), ...blocks] : []));
-  }
+    return blocks.length ? [element('h3', '', title), ...blocks] : [];
+  });
 }
 
 // Групи згорнуті; усередині кожної видно залишки її гаманців.
@@ -423,9 +432,17 @@ const weekday = iso => new Intl.DateTimeFormat('uk-UA', { weekday: 'short', time
   .format(new Date(iso + 'T00:00:00Z'));
 const dayMonth = iso => `${iso.slice(8)}.${iso.slice(5, 7)}`;
 const newestFirst = ops => [...ops].reverse().sort((a, b) => b.date.localeCompare(a.date));
+// У фільтрі можна вибрати всі гаманці, групу («g:…») або один гаманець.
+function selectedWallets() {
+  const value = filterForm.elements.walletId.value;
+  if (!value) return null;
+  if (!value.startsWith('g:')) return new Set([value]);
+  return new Set(data.wallets.filter(w => w.groupId === value.slice(2)).map(w => w.id));
+}
+
 // Фільтри за типом і гаманцем діють на всіх відображеннях.
 const filtered = (from = '', to = '') => filterOps(data.ops,
-  { type: filterForm.elements.type.value, walletId: filterForm.elements.walletId.value, from, to });
+  { type: filterForm.elements.type.value, walletIds: selectedWallets(), from, to });
 
 function renderCalendar() {
   const cells = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map(d => element('span', 'weekday', d));
@@ -527,7 +544,13 @@ function renderMonths() {
       button.setAttribute('aria-expanded', openWeeks.has(key));
       button.onclick = () => { if (!openWeeks.delete(key)) openWeeks.add(key); renderOps(); };
       li.append(button);
-      if (openWeeks.has(key)) li.append(weekCategories(weekOps));
+      if (openWeeks.has(key)) {
+        const box = weekCategories(weekOps);
+        const [before, after] = balanceBlocks('week' + key, selectedWallets(), week[0], week[6]);
+        box.prepend(...before);
+        box.append(...after);
+        li.append(box);
+      }
     }
     return li;
   }));
@@ -585,11 +608,17 @@ function closeSheet() {
 function renderOps() {
   const f = filterForm.elements;
   const select = f.walletId, old = select.value;
-  select.replaceChildren(new Option('Усі гаманці', ''), ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
-  if (wallet(old)) select.value = old;
+  select.replaceChildren(new Option('Усі гаманці', ''),
+    ...sortedGroups().map(g => new Option('Група: ' + g.name, 'g:' + g.id)),
+    ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  select.value = applyDefaultGroup && data.defaultGroupId ? 'g:' + data.defaultGroupId : old;
+  if (select.selectedIndex < 0) select.value = '';
+  applyDefaultGroup = false;
 
-  const currencies = [...new Set(data.wallets.filter(w => !select.value || w.id === select.value).map(w => w.currency))]
-    .sort((a, b) => (b === 'UAH') - (a === 'UAH'));
+  // Пропонуємо лише валюти, в яких є доходи чи витрати: інакше всюди були б нулі.
+  const ids = selectedWallets();
+  const currencies = [...new Set(data.ops.filter(o => o.type !== 'transfer' && (!ids || ids.has(o.walletId)))
+    .map(o => currencyOf(o.walletId)))].sort((a, b) => (b === 'UAH') - (a === 'UAH'));
   if (!currencies.includes(currency)) currency = currencies[0] || 'UAH';
   $('currencies').replaceChildren(...(currencies.length < 2 ? [] : currencies.map(c => {
     const button = element('button', '', c);
@@ -603,6 +632,8 @@ function renderOps() {
   filterForm.querySelector('.period').hidden = !resume;
   for (const el of filterForm.querySelectorAll('.range')) el.hidden = !resume || f.period.value !== 'custom';
   $('filterBtn').classList.toggle('active', !!(f.type.value || select.value));
+  $('scopeName').hidden = !select.value;
+  $('scopeName').textContent = select.value ? 'Показано: ' + select.selectedOptions[0].text : '';
   for (const id of ['days', 'calendar', 'months', 'resume']) $(id).hidden = view !== id;
 
   const period = resume ? f.period.value : 'shown';
@@ -618,10 +649,8 @@ function renderOps() {
   if (view === 'days') renderDays(shown);
   if (view === 'calendar') renderCalendar();
   if (view === 'months') renderMonths();
-  if (resume) {
-    renderBalance(select.value, range.from, range.to);
-    renderBreakdown(shown);
-  }
+  renderBalance(ids, range.from, range.to);
+  if (resume) renderBreakdown(shown);
   renderSheet();
 }
 
@@ -683,6 +712,15 @@ $('rateForm').onsubmit = e => {
 };
 $('rateBtn').onclick = updateRates;
 window.addEventListener('online', updateRates);
+
+$('defaultGroup').onchange = () => {
+  if (locked) return;
+  const next = { ...data, defaultGroupId: $('defaultGroup').value };
+  if (!next.defaultGroupId) delete next.defaultGroupId;
+  applyDefaultGroup = true;
+  filterForm.elements.walletId.value = '';
+  save(next);
+};
 
 groupForm.onsubmit = e => {
   e.preventDefault();

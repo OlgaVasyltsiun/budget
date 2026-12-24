@@ -62,6 +62,7 @@ button:disabled { opacity: .3; }
 #currencies { display: flex; justify-content: center; gap: .5rem; }
 #currencies button { padding: .25rem .8rem; margin-top: .4rem; border: 1px solid #8886; font-size: .85rem; }
 #currencies button[aria-pressed="true"] { background: #1f6f5c; color: #fff; }
+#scopeName { margin: .4rem 0 0; text-align: center; font-size: .85rem; opacity: .75; }
 #totalsBar { display: grid; grid-template-columns: repeat(3, 1fr); padding: .5rem 0; border-bottom: 2px solid #8884; text-align: center; }
 .col { display: grid; }
 .col b { font-size: .95rem; }

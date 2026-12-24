@@ -37,6 +37,7 @@ function isValid(d) {
     if (!d.manualRates || typeof d.manualRates !== 'object' || !Object.entries(d.manualRates)
         .every(([c, r]) => CURRENCIES.includes(c) && Number.isFinite(r) && r > 0)) return false;
   }
+  if (d.defaultGroupId !== undefined && typeof d.defaultGroupId !== 'string') return false;
   const ids = new Set();
   for (const w of d.wallets) {
     if (w && w.groupId !== undefined && !groups.has(w.groupId)) return false;
@@ -77,9 +78,10 @@ function periodRange(period, today, from, to) {
   return { from: '', to: '' };
 }
 
-function filterOps(ops, { type, walletId, from, to }) {
+// walletIds — набір гаманців, які треба показати; без нього показуються всі.
+function filterOps(ops, { type, walletIds, from, to }) {
   return ops.filter(o => (!type || o.type === type) &&
-    (!walletId || o.walletId === walletId || o.toWalletId === walletId) &&
+    (!walletIds || walletIds.has(o.walletId) || walletIds.has(o.toWalletId)) &&
     (!from || o.date >= from) && (!to || o.date <= to));
 }
 
