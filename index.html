@@ -46,38 +46,40 @@
 </div>
 
 <div id="history">
-<div class="views" role="group" aria-label="Відображення">
-<button type="button" data-view="days" aria-pressed="true">По днях</button>
-<button type="button" data-view="months" aria-pressed="false">По місяцях</button>
+<div class="periodNav">
+<button type="button" id="prevBtn" aria-label="Попередній період">‹</button>
+<h2 id="periodTitle"></h2>
+<button type="button" id="nextBtn" aria-label="Наступний період">›</button>
+<button type="button" id="filterBtn" aria-label="Фільтр" aria-expanded="false">⚙︎ Фільтр</button>
 </div>
-<form id="filterForm">
+<div class="views" role="group" aria-label="Відображення">
+<button type="button" data-view="days" aria-pressed="false">Дні</button>
+<button type="button" data-view="calendar" aria-pressed="true">Календар</button>
+<button type="button" data-view="months" aria-pressed="false">Місяці</button>
+<button type="button" data-view="resume" aria-pressed="false">Резюме</button>
+</div>
+<form id="filterForm" hidden>
 <label>Показати <select name="type"><option value="">Усі операції</option><option value="expense">Витрати</option><option value="income">Доходи</option><option value="transfer">Перекази</option></select></label>
 <label>Гаманець <select name="walletId"></select></label>
-<label class="period">Період <select name="period"><option value="all">Увесь час</option><option value="month">Цей місяць</option><option value="prevMonth">Минулий місяць</option><option value="year">Цей рік</option><option value="custom">Свої дати</option></select></label>
+<label class="period">Період <select name="period"><option value="shown">Вибраний місяць</option><option value="year">Увесь рік</option><option value="all">Увесь час</option><option value="custom">Свої дати</option></select></label>
 <label class="range" hidden>З <input type="date" name="from"></label>
 <label class="range" hidden>По <input type="date" name="to"></label>
-<label class="currency">Валюта в календарі <select name="currency"></select></label>
 </form>
-
-<div id="calendarBox">
-<div class="monthNav"><button type="button" id="prevBtn" aria-label="Попередній місяць">‹</button><h2 id="monthTitle"></h2><button type="button" id="nextBtn" aria-label="Наступний місяць">›</button></div>
+<div id="currencies" role="group" aria-label="Валюта сум"></div>
+<div id="totalsBar"></div>
+<ul id="days"></ul>
 <div id="calendar"></div>
-<button type="button" id="addOnDay" hidden></button>
-<div id="dayOpSlot"></div>
-</div>
 <ul id="months"></ul>
-
+<div id="resume">
 <div id="balanceBefore" class="balance"></div>
-<h2 id="scopeTitle"></h2>
-<ul id="summary"></ul>
 <div id="breakdown"></div>
-<details id="opsBox"><summary id="opsCount"></summary><ul id="ops"></ul></details>
 <div id="balanceAfter" class="balance"></div>
+</div>
 </div>
 
 <div id="settings" hidden>
 <section class="card wallets"><h2><span aria-hidden="true">👛</span> Гаманці за групами</h2><div id="walletSettings"></div>
-<details><summary>Додати гаманець</summary>
+<details class="add"><summary>➕ Додати гаманець</summary>
 <form id="walletForm">
 <label>Назва <input name="name" required maxlength="40"></label>
 <label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
@@ -85,10 +87,11 @@
 <label>Група <select name="groupId"></select></label>
 <button>Додати</button>
 </form></details>
+<details class="add"><summary>➕ Додати групу</summary>
 <form id="groupForm">
 <label>Нова група <input name="name" required maxlength="40"></label>
 <button>Додати групу</button>
-</form></section>
+</form></details></section>
 
 <section class="card rates"><h2><span aria-hidden="true">💱</span> Курс валют</h2>
 <p id="rateInfo" role="status"></p>
@@ -119,6 +122,16 @@
 </section>
 </div>
 </main>
+<button type="button" id="fab" aria-label="Додати операцію">±</button>
+<dialog id="sheet">
+<div class="sheetBody">
+<div class="sheetHead"><h2 id="sheetTitle"></h2><button type="button" id="sheetClose" aria-label="Закрити">✕</button></div>
+<div id="sheetAlert"></div>
+<div id="sheetList"><ul id="sheetTotals"></ul><ul id="sheetOps"></ul><p id="sheetEmpty">Операцій немає.</p>
+<button type="button" id="sheetAdd">➕ Додати операцію</button></div>
+<div id="dayOpSlot"></div>
+</div>
+</dialog>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body>

@@ -117,12 +117,13 @@ function categoryBreakdown(ops, categories, currencyOf, type, currency) {
   }));
 }
 
-// Дні місяця «РРРР-ММ» з порожніми клітинками на початку; тиждень починається з понеділка.
-function monthCells(month) {
+// Повні тижні (з понеділка), що покривають місяць «РРРР-ММ», разом із днями сусідніх місяців.
+function calendarWeeks(month) {
   const [y, m] = month.split('-').map(Number);
   const blanks = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return [...Array(blanks).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)];
+  return Array.from({ length: Math.ceil((blanks + days) / 7) }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => new Date(Date.UTC(y, m - 1, 1 - blanks + w * 7 + d)).toISOString().slice(0, 10)));
 }
 
 function shiftMonth(month, step) {

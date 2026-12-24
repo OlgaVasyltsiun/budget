@@ -18,27 +18,7 @@ nav { display: flex; gap: .5rem; margin-bottom: 1rem; }
 nav button { flex: 1; background: transparent; color: inherit; border: 1px solid #8886; }
 nav button[aria-pressed="true"] { background: #1f6f5c; color: #fff; border-color: #1f6f5c; }
 nav button { flex: 1 1 auto; padding-inline: .2rem; font-size: .85rem; white-space: nowrap; min-width: 0; }
-.views { display: flex; gap: .5rem; }
-.views button, button.day { background: transparent; color: inherit; border: 1px solid #8886; }
-.views button { flex: 1; padding-inline: .2rem; }
-.views button[aria-pressed="true"] { background: #1f6f5c; color: #fff; }
-.monthNav { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; }
-.monthNav h2 { margin: 0; }
-#calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: .5rem; }
-.weekday { text-align: center; font-size: .8rem; opacity: .7; }
-button.day { display: flex; flex-direction: column; align-items: center; min-height: 3.6rem; padding: .15rem 0; border-radius: .35rem; overflow: hidden; }
-button.day.today { border-color: #1f6f5c; border-width: 2px; }
-button.day[aria-pressed="true"] { background: #1f6f5c33; }
-button.day small { font-size: .68rem; white-space: nowrap; letter-spacing: -.02em; }
-.income { color: #1b7f3b; }
-.expense { color: #b3261e; }
-@media (prefers-color-scheme: dark) { .income { color: #6fd58c; } .expense { color: #ff8a80; } }
 button.secondary { background: transparent; color: inherit; border: 1px solid #8886; }
-#addOnDay { width: 100%; margin-top: .6rem; }
-#scopeTitle { color: #1f6f5c; }
-li.income span, li.expense span { font-weight: 600; }
-summary.income, summary.expense, #opsCount { font-weight: 600; }
-@media (prefers-color-scheme: dark) { #scopeTitle { color: #6cc9b3; } }
 .balance { margin: .75rem 0; }
 details.group summary { display: flex; gap: .5rem; border-bottom: 1px solid #8884; }
 details.group summary::before { content: '▸'; }
@@ -51,9 +31,6 @@ details.group summary b { text-align: right; }
 #walletSettings select { width: 100%; }
 li.child { padding-left: 1.25rem; font-size: .92rem; }
 li.child b { font-weight: 400; }
-li.month { display: block; }
-button.link { background: none; color: inherit; padding: .4rem 0; font-weight: 600; }
-li.month li { border: 0; padding: .1rem 0; }
 h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
 /* Кожен блок налаштувань має свій колір. */
 .card { --accent: #1f6f5c; --tint: rgba(31, 111, 92, .08); margin-top: 1rem; padding: .75rem; border-radius: .75rem; background: var(--tint); border-left: .35rem solid var(--accent); }
@@ -66,3 +43,59 @@ h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
 .card input[type="file"]::file-selector-button { font: inherit; padding: .4rem .6rem; border-radius: .4rem; margin-right: .5rem; }
 .card summary { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .card h2 { color: inherit; } }
+.income { color: #1668c7; }
+.expense { color: #c62f26; }
+@media (prefers-color-scheme: dark) { .income { color: #5aa9ff; } .expense { color: #ff6b62; } }
+li.op.income span, li.op.expense span { color: CanvasText; }
+summary.income, summary.expense { font-weight: 600; }
+main { padding-bottom: 6rem; }
+button:disabled { opacity: .3; }
+.periodNav { display: flex; align-items: center; gap: .25rem; }
+.periodNav h2 { flex: 1; text-align: center; margin: 0; }
+.periodNav button, .views button, #currencies button { background: transparent; color: inherit; border: 0; }
+.periodNav #prevBtn, .periodNav #nextBtn { font-size: 1.5rem; min-width: 2.75rem; }
+#filterBtn { font-size: .85rem; }
+#filterBtn.active { background: #1f6f5c; color: #fff; }
+.views { display: flex; border-bottom: 1px solid #8884; }
+.views button { flex: 1; padding-inline: 0; border-radius: 0; border-bottom: 3px solid transparent; opacity: .65; }
+.views button[aria-pressed="true"] { opacity: 1; font-weight: 600; border-bottom-color: #ff5f52; }
+#currencies { display: flex; justify-content: center; gap: .5rem; }
+#currencies button { padding: .25rem .8rem; margin-top: .4rem; border: 1px solid #8886; font-size: .85rem; }
+#currencies button[aria-pressed="true"] { background: #1f6f5c; color: #fff; }
+#totalsBar { display: grid; grid-template-columns: repeat(3, 1fr); padding: .5rem 0; border-bottom: 2px solid #8884; text-align: center; }
+.col { display: grid; }
+.col b { font-size: .95rem; }
+#calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 -1rem; }
+.weekday { text-align: center; font-size: .8rem; padding: .2rem 0; }
+button.day { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 5.2rem; padding: .15rem .15rem; border-radius: 0; background: transparent; color: CanvasText; border: 0; border-top: 1px solid #8884; border-left: 1px solid #8884; overflow: hidden; }
+button.day .number { text-align: left; font-size: .85rem; margin-bottom: auto; }
+button.day small { font-size: .65rem; text-align: right; white-space: nowrap; letter-spacing: -.03em; }
+button.day.saturday .number { color: #1668c7; }
+button.day.sunday .number { color: #c62f26; }
+button.day.other { opacity: .4; }
+button.day.today .number { background: CanvasText; color: Canvas; padding-left: .2rem; }
+.sumRow { display: grid; grid-template-columns: 1fr auto 7rem; gap: .5rem; align-items: start; width: 100%; padding: .6rem 0; border-radius: 0; background: transparent; color: CanvasText; border: 0; border-bottom: 1px solid #8884; text-align: left; }
+.sumRow b { text-align: right; font-weight: 500; font-size: .9rem; }
+.sumRow small { display: block; font-size: .75rem; opacity: .65; color: CanvasText; }
+.sumRow.monthRow .title { font-weight: 700; }
+.sumRow.weekRow .title { padding-left: 1.5rem; }
+.sumRow.current { background: #ff5f5226; }
+#months li, li.dayBlock { display: block; border: 0; padding: 0; }
+li.dayBlock > .sumRow { font-weight: 600; margin-top: .5rem; }
+#days ul li { padding-left: .5rem; }
+#fab { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); width: 3.8rem; height: 3.8rem; border-radius: 50%; font-size: 1.9rem; padding: 0; background: #ff5f52; color: #fff; box-shadow: 0 2px 10px #0006; }
+dialog { width: min(100%, 34rem); max-width: 100%; max-height: 90vh; margin: auto auto 0; padding: 0; border: 0; border-radius: 1rem 1rem 0 0; background: Canvas; color: CanvasText; }
+dialog::backdrop { background: #0008; }
+.sheetBody { padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.sheetHead { display: flex; align-items: center; justify-content: space-between; }
+.sheetHead h2 { margin: 0; }
+#sheetClose { background: transparent; color: inherit; min-width: 2.75rem; }
+#sheetAdd { width: 100%; margin-top: .8rem; }
+details.add { margin-top: .75rem; }
+details.add > summary { list-style: none; text-align: center; font-weight: 700; padding: .7rem; border: 2px dashed var(--accent); border-radius: .6rem; color: var(--accent); background: Canvas; }
+details.add > summary::-webkit-details-marker { display: none; }
+details.add[open] > summary { border-style: solid; }
+@media (prefers-color-scheme: dark) { details.add > summary { color: CanvasText; } }
+form.rename { display: flex; flex-wrap: wrap; gap: .4rem; width: 100%; margin: 0; }
+form.rename input { flex: 1 1 100%; }
+form.rename button { flex: 1; }
