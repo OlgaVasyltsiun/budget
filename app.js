@@ -304,7 +304,7 @@ const groupOptions = () => data.groups.length ? sortedGroups().map(g => new Opti
 function renderWalletSettings(bal) {
   $('walletSettings').replaceChildren(...sortedGroups().map(g => {
     const wallets = data.wallets.filter(w => w.groupId === g.id);
-    const title = row(g.name, '', () => {
+    const title = row('📂 ' + g.name, '', () => {
       if (wallets.length) return showAlert('Спочатку перенесіть гаманці в іншу групу або видаліть їх.');
       if (confirm(`Видалити групу «${g.name}»?`)) save({ ...data, groups: data.groups.filter(x => x.id !== g.id) });
     });
@@ -318,7 +318,21 @@ function renderWalletSettings(bal) {
           save({ ...data, wallets: data.wallets.filter(x => x.id !== w.id) });
       });
       li.classList.add('child');
-      if (data.groups.length > 1) li.append(groupSelect(w));
+      // Список груп з'являється лише після натискання на значок перенесення.
+      if (data.groups.length > 1) {
+        const move = element('button', 'del', '📁');
+        move.type = 'button';
+        move.setAttribute('aria-label', 'Перенести в іншу групу: ' + w.name);
+        move.setAttribute('aria-expanded', 'false');
+        const select = groupSelect(w);
+        select.hidden = true;
+        move.onclick = () => {
+          select.hidden = !select.hidden;
+          move.setAttribute('aria-expanded', !select.hidden);
+        };
+        li.lastElementChild.before(move);
+        li.append(select);
+      }
       return li;
     }));
     return list;

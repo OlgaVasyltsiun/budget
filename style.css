@@ -55,3 +55,14 @@ li.month { display: block; }
 button.link { background: none; color: inherit; padding: .4rem 0; font-weight: 600; }
 li.month li { border: 0; padding: .1rem 0; }
 h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+/* Кожен блок налаштувань має свій колір. */
+.card { --accent: #1f6f5c; --tint: rgba(31, 111, 92, .08); margin-top: 1rem; padding: .75rem; border-radius: .75rem; background: var(--tint); border-left: .35rem solid var(--accent); }
+.card.wallets { --accent: #1f6f5c; --tint: rgba(31, 111, 92, .09); }
+.card.rates { --accent: #9a6400; --tint: rgba(214, 150, 20, .12); }
+.card.cats { --accent: #6b46b8; --tint: rgba(107, 70, 184, .10); }
+.card.backup { --accent: #1d5fa8; --tint: rgba(29, 95, 168, .10); }
+.card h2 { margin-top: 0; color: var(--accent); }
+.card button:not(.del):not(.secondary), .card input[type="file"]::file-selector-button { background: var(--accent); color: #fff; border: 0; }
+.card input[type="file"]::file-selector-button { font: inherit; padding: .4rem .6rem; border-radius: .4rem; margin-right: .5rem; }
+.card summary { font-weight: 600; }
+@media (prefers-color-scheme: dark) { .card h2 { color: inherit; } }
