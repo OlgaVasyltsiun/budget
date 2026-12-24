@@ -6,6 +6,9 @@ const opForm = $('opForm');
 const walletForm = $('walletForm');
 const categoryForm = $('categoryForm');
 const filterForm = $('filterForm');
+let view = 'days';
+let calMonth = '';
+let selectedDay = '';
 let data = { version: 1, wallets: [], categories: [], ops: [] };
 let locked = false; // true, якщо збережені дані не читаються: тоді нічого не перезаписуємо
 
@@ -64,11 +67,24 @@ const category = id => data.categories.find(c => c.id === id);
 const sortedCategories = type =>
   data.categories.filter(c => c.type === type).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
 
+const categoryName = c => c.parentId ? `${category(c.parentId).name} → ${c.name}` : c.name;
+// Категорії за абеткою, кожна зі своїми підкатегоріями одразу після неї.
+const categoryTree = type => sortedCategories(type).filter(c => !c.parentId)
+  .flatMap(c => [c, ...sortedCategories(type).filter(x => x.parentId === c.id)]);
+
 function fillCategories() {
   const select = opForm.elements.categoryId;
   const old = select.value;
-  const list = sortedCategories(opForm.elements.type.value);
-  select.replaceChildren(new Option('Без категорії', ''), ...list.map(c => new Option(c.name, c.id)));
+  const list = categoryTree(opForm.elements.type.value);
+  select.replaceChildren(new Option('Без категорії', ''), ...list.map(c => new Option(categoryName(c), c.id)));
+  if (list.some(c => c.id === old)) select.value = old;
+}
+
+function fillParents() {
+  const select = categoryForm.elements.parentId;
+  const old = select.value;
+  const list = sortedCategories(categoryForm.elements.type.value).filter(c => !c.parentId);
+  select.replaceChildren(new Option('— це основна категорія —', ''), ...list.map(c => new Option(c.name, c.id)));
   if (list.some(c => c.id === old)) select.value = old;
 }
 
@@ -104,13 +120,19 @@ function render() {
   })));
 
   for (const type of ['expense', 'income']) {
-    $(type + 'Categories').replaceChildren(...sortedCategories(type).map(c => row(c.name, '', () => {
-      if (data.ops.some(o => o.categoryId === c.id))
-        return showAlert('Ця категорія вже є в операціях. Спочатку видаліть їх.');
-      if (confirm(`Видалити категорію «${c.name}»?`))
-        save({ ...data, categories: data.categories.filter(x => x.id !== c.id) });
-    })));
+    $(type + 'Categories').replaceChildren(...categoryTree(type).map(c => {
+      const li = row(c.name, '', () => {
+        if (data.categories.some(x => x.parentId === c.id)) return showAlert('Спочатку видаліть підкатегорії.');
+        if (data.ops.some(o => o.categoryId === c.id))
+          return showAlert('Ця категорія вже є в операціях. Спочатку видаліть їх.');
+        if (confirm(`Видалити категорію «${categoryName(c)}»?`))
+          save({ ...data, categories: data.categories.filter(x => x.id !== c.id) });
+      });
+      if (c.parentId) li.classList.add('child');
+      return li;
+    }));
   }
+  fillParents();
 
   renderOps();
   fill(opForm.elements.walletId);
@@ -120,47 +142,155 @@ function render() {
   $('backupInfo').textContent = last ? 'Останній експорт: ' + new Date(last).toLocaleString('uk-UA') : 'Копію ще не експортували.';
 }
 
+const currencyOf = id => wallet(id).currency;
+const shortDate = iso => iso.split('-').reverse().join('.');
+const monthName = month => {
+  const name = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(month + '-01T00:00:00Z'));
+  return name[0].toUpperCase() + name.slice(1).replace(/\s*р\.$/, '');
+};
+// Коротка сума для клітинки календаря; точна показується під календарем.
+const compact = minor => new Intl.NumberFormat('uk-UA', minor >= 1000000
+  ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }).format(minor / 100);
+
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function totalRows(ops) {
+  const totals = totalsByCurrency(ops, currencyOf);
+  return [['income', 'Доходи'], ['expense', 'Витрати']].flatMap(([type, label]) =>
+    Object.entries(totals[type]).map(([c, v]) => row(label, money(v, c))));
+}
+
+function opRow(o) {
+  const from = wallet(o.walletId), to = wallet(o.toWalletId);
+  let title = `${shortDate(o.date)} · ${from.name}`;
+  let value = (o.type === 'income' ? '+' : '−') + money(o.amount, from.currency);
+  if (o.type === 'transfer') {
+    title += ' → ' + to.name;
+    value = money(o.amount, from.currency) +
+      (from.currency !== to.currency ? ' → ' + money(o.toAmount, to.currency) : '');
+  }
+  if (o.categoryId) title += ' · ' + categoryName(category(o.categoryId));
+  if (o.note) title += ' · ' + o.note;
+  return row(title, value, () => {
+    if (confirm('Видалити цю операцію?')) save({ ...data, ops: data.ops.filter(x => x.id !== o.id) });
+  });
+}
+
+function renderBreakdown(ops) {
+  const totals = totalsByCurrency(ops, currencyOf);
+  const blocks = [];
+  for (const [type, label] of [['expense', 'Витрати'], ['income', 'Доходи']]) {
+    for (const currency of Object.keys(totals[type])) {
+      const list = element('ul');
+      for (const group of categoryBreakdown(ops, data.categories, currencyOf, type, currency)) {
+        list.append(row(group.name, money(group.total, currency)));
+        for (const child of group.children) {
+          const li = row(child.name, money(child.total, currency));
+          li.classList.add('child');
+          list.append(li);
+        }
+      }
+      blocks.push(element('h3', '', `${label} за категоріями, ${currency}`), list);
+    }
+  }
+  $('breakdown').replaceChildren(...blocks);
+}
+
+function renderCalendar(ops, currency) {
+  $('monthTitle').textContent = monthName(calMonth);
+  const cells = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map(d => element('span', 'weekday', d));
+  for (const day of monthCells(calMonth)) {
+    if (!day) { cells.push(element('span')); continue; }
+    const dayOps = ops.filter(o => o.date === day);
+    const totals = totalsByCurrency(dayOps, currencyOf);
+    const button = element('button', 'day');
+    button.type = 'button';
+    button.dataset.day = day;
+    button.setAttribute('aria-pressed', day === selectedDay);
+    if (day === today()) button.classList.add('today');
+    button.append(element('span', '', String(Number(day.slice(8)))));
+    const { income, expense } = totals;
+    if (income[currency]) button.append(element('small', 'income', '+' + compact(income[currency])));
+    if (expense[currency]) button.append(element('small', 'expense', '−' + compact(expense[currency])));
+    // Крапка: є перекази або суми в іншій валюті.
+    if (dayOps.length && !income[currency] && !expense[currency]) button.append(element('small', '', '•'));
+    button.onclick = () => { selectedDay = selectedDay === day ? '' : day; renderOps(); };
+    cells.push(button);
+  }
+  $('calendar').replaceChildren(...cells);
+}
+
+function renderMonths(ops) {
+  const months = [...new Set(ops.map(o => o.date.slice(0, 7)))].sort().reverse();
+  $('months').replaceChildren(...months.map(month => {
+    const li = element('li', 'month');
+    const open = element('button', 'link', monthName(month) + ' ›');
+    open.type = 'button';
+    open.onclick = () => { calMonth = month; selectedDay = ''; setView('days'); };
+    const totals = element('ul');
+    const rows = totalRows(ops.filter(o => o.date.startsWith(month)));
+    totals.append(...(rows.length ? rows : [row('Лише перекази', '')]));
+    li.append(open, totals);
+    return li;
+  }));
+}
+
 function renderOps() {
   const f = filterForm.elements;
   const select = f.walletId, old = select.value;
   select.replaceChildren(new Option('Усі гаманці', ''), ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
   if (wallet(old)) select.value = old;
-  const custom = f.period.value === 'custom';
-  for (const el of filterForm.querySelectorAll('.range')) el.hidden = !custom;
-  const range = periodRange(f.period.value, today(), f.from.value, f.to.value);
-  const shown = filterOps(data.ops, { type: f.type.value, walletId: select.value, ...range });
 
-  // Підсумки окремо по кожній валюті; перекази не є ні доходом, ні витратою.
-  const sums = [];
-  for (const [type, label] of [['income', 'Доходи'], ['expense', 'Витрати']]) {
-    const byCurrency = {};
-    for (const o of shown.filter(o => o.type === type)) {
-      const c = wallet(o.walletId).currency;
-      byCurrency[c] = (byCurrency[c] || 0) + o.amount;
+  const currencies = [...new Set(data.wallets.filter(w => !select.value || w.id === select.value).map(w => w.currency))];
+  const oldCurrency = f.currency.value;
+  f.currency.replaceChildren(...currencies.map(c => new Option(c)));
+  if (currencies.includes(oldCurrency)) f.currency.value = oldCurrency;
+
+  const days = view === 'days';
+  filterForm.querySelector('.period').hidden = days;
+  for (const el of filterForm.querySelectorAll('.range')) el.hidden = days || f.period.value !== 'custom';
+  filterForm.querySelector('.currency').hidden = !days || currencies.length < 2;
+  $('calendarBox').hidden = !days;
+  $('months').hidden = view !== 'months';
+
+  const range = days ? { from: calMonth + '-01', to: calMonth + '-31' }
+    : periodRange(f.period.value, today(), f.from.value, f.to.value);
+  let shown = filterOps(data.ops, { type: f.type.value, walletId: select.value, ...range });
+  let title = days ? 'Разом за місяць' : 'Разом';
+  if (days) {
+    renderCalendar(shown, f.currency.value);
+    if (selectedDay) {
+      shown = shown.filter(o => o.date === selectedDay);
+      title = 'Разом за ' + shortDate(selectedDay);
     }
-    sums.push(...Object.entries(byCurrency).map(([c, v]) => row(label, money(v, c))));
   }
-  $('summary').replaceChildren(...sums);
-  $('opsCount').textContent = `Показано операцій: ${shown.length} з ${data.ops.length}`;
+  if (view === 'months') renderMonths(shown);
 
+  $('scopeTitle').textContent = title;
+  $('summary').replaceChildren(...totalRows(shown));
+  renderBreakdown(shown);
+  $('opsCount').textContent = shown.length ? `Операцій: ${shown.length}` : 'Операцій немає.';
+  $('ops').hidden = view === 'months';
   const sorted = [...shown].reverse().sort((a, b) => b.date.localeCompare(a.date));
-  $('ops').replaceChildren(...sorted.map(o => {
-    const from = wallet(o.walletId), to = wallet(o.toWalletId);
-    let title = `${o.date.split('-').reverse().join('.')} · ${from.name}`;
-    let value = (o.type === 'income' ? '+' : '−') + money(o.amount, from.currency);
-    if (o.type === 'transfer') {
-      title += ' → ' + to.name;
-      value = money(o.amount, from.currency) +
-        (from.currency !== to.currency ? ' → ' + money(o.toAmount, to.currency) : '');
-    }
-    if (o.categoryId) title += ' · ' + category(o.categoryId).name;
-    if (o.note) title += ' · ' + o.note;
-    return row(title, value, () => {
-      if (confirm('Видалити цю операцію?')) save({ ...data, ops: data.ops.filter(x => x.id !== o.id) });
-    });
-  }));
-
+  $('ops').replaceChildren(...sorted.map(opRow));
 }
+
+function setView(next) {
+  view = next;
+  for (const button of document.querySelectorAll('[data-view]'))
+    button.setAttribute('aria-pressed', button.dataset.view === view);
+  renderOps();
+}
+
+for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => setView(button.dataset.view);
+$('prevBtn').onclick = () => { calMonth = shiftMonth(calMonth, -1); selectedDay = ''; renderOps(); };
+$('nextBtn').onclick = () => { calMonth = shiftMonth(calMonth, 1); selectedDay = ''; renderOps(); };
 
 filterForm.onchange = renderOps;
 filterForm.onsubmit = e => e.preventDefault();
@@ -186,6 +316,8 @@ walletForm.onsubmit = e => {
   if (save({ ...data, wallets: [...data.wallets, { id: newId(), name, currency: f.currency.value, initial }] })) walletForm.reset();
 };
 
+categoryForm.elements.type.onchange = fillParents;
+
 categoryForm.onsubmit = e => {
   e.preventDefault();
   if (locked) return;
@@ -193,9 +325,11 @@ categoryForm.onsubmit = e => {
   const name = f.name.value.trim();
   const type = f.type.value;
   if (!name) return showAlert('Вкажіть назву категорії.');
-  if (data.categories.some(c => c.type === type && c.name.toLowerCase() === name.toLowerCase()))
+  if (data.categories.some(c => c.type === type && (c.parentId || '') === f.parentId.value && c.name.toLowerCase() === name.toLowerCase()))
     return showAlert('Така категорія вже є.');
-  if (save({ ...data, categories: [...data.categories, { id: newId(), name, type }] })) f.name.value = '';
+  const item = { id: newId(), name, type };
+  if (f.parentId.value) item.parentId = f.parentId.value;
+  if (save({ ...data, categories: [...data.categories, item] })) f.name.value = '';
 };
 
 opForm.onsubmit = e => {
@@ -215,9 +349,13 @@ opForm.onsubmit = e => {
     if (!(op.toAmount > 0)) return showAlert('Вкажіть, скільки зараховано.');
   }
   if (op.type !== 'transfer' && f.categoryId.value) op.categoryId = f.categoryId.value;
-  if (save({ ...data, ops: [...data.ops, op] })) { f.amount.value = f.toAmount.value = f.note.value = ''; }
+  if (save({ ...data, ops: [...data.ops, op] })) {
+    f.amount.value = f.toAmount.value = f.note.value = '';
+    $('saved').textContent = `Збережено: ${money(amount, from.currency)}, ${from.name}`;
+  }
 };
 opForm.onchange = syncForm;
+opForm.oninput = () => { $('saved').textContent = ''; };
 
 $('exportBtn').onclick = async () => {
   // Якщо дані не читаються, віддаємо їх як є, щоб нічого не загубити.
@@ -253,6 +391,8 @@ $('importInput').onchange = async e => {
 
 load();
 opForm.elements.date.value = today();
+calMonth = today().slice(0, 7);
+selectedDay = today();
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

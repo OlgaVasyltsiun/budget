@@ -18,6 +18,7 @@
 <p id="alert" role="alert" hidden></p>
 <nav>
 <button type="button" data-tab="home" aria-pressed="true">Головна</button>
+<button type="button" data-tab="history" aria-pressed="false">Операції</button>
 <button type="button" data-tab="settings" aria-pressed="false">Налаштування</button>
 </nav>
 
@@ -38,19 +39,37 @@
 <label>Дата <input type="date" name="date" required></label>
 <label>Нотатка <input name="note" maxlength="100"></label>
 <button>Зберегти</button>
+<p id="saved" role="status"></p>
 </form></section>
 
-<section><h2>Операції</h2>
+</div>
+
+<div id="history" hidden>
+<div class="views" role="group" aria-label="Відображення">
+<button type="button" data-view="days" aria-pressed="true">По днях</button>
+<button type="button" data-view="months" aria-pressed="false">По місяцях</button>
+<button type="button" data-view="list" aria-pressed="false">Список</button>
+</div>
 <form id="filterForm">
 <label>Показати <select name="type"><option value="">Усі операції</option><option value="expense">Витрати</option><option value="income">Доходи</option><option value="transfer">Перекази</option></select></label>
 <label>Гаманець <select name="walletId"></select></label>
-<label>Період <select name="period"><option value="all">Увесь час</option><option value="today">Сьогодні</option><option value="week">Останні 7 днів</option><option value="month">Цей місяць</option><option value="prevMonth">Минулий місяць</option><option value="year">Цей рік</option><option value="custom">Свої дати</option></select></label>
+<label class="period">Період <select name="period"><option value="all">Увесь час</option><option value="today">Сьогодні</option><option value="week">Останні 7 днів</option><option value="month">Цей місяць</option><option value="prevMonth">Минулий місяць</option><option value="year">Цей рік</option><option value="custom">Свої дати</option></select></label>
 <label class="range" hidden>З <input type="date" name="from"></label>
 <label class="range" hidden>По <input type="date" name="to"></label>
+<label class="currency">Валюта в календарі <select name="currency"></select></label>
 </form>
+
+<div id="calendarBox">
+<div class="monthNav"><button type="button" id="prevBtn" aria-label="Попередній місяць">‹</button><h2 id="monthTitle"></h2><button type="button" id="nextBtn" aria-label="Наступний місяць">›</button></div>
+<div id="calendar"></div>
+</div>
+<ul id="months"></ul>
+
+<h2 id="scopeTitle"></h2>
 <ul id="summary"></ul>
+<div id="breakdown"></div>
 <p id="opsCount"></p>
-<ul id="ops"></ul></section>
+<ul id="ops"></ul>
 </div>
 
 <div id="settings" hidden>
@@ -68,6 +87,7 @@
 <form id="categoryForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option></select></label>
 <label>Назва <input name="name" required maxlength="40"></label>
+<label>Всередині категорії <select name="parentId"></select></label>
 <button>Додати категорію</button>
 </form>
 <h3>Витрати</h3><ul id="expenseCategories"></ul>

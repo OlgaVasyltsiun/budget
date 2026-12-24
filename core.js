@@ -36,6 +36,9 @@ function isValid(d) {
           (c.type !== 'expense' && c.type !== 'income')) return false;
       categories.set(c.id, c.type);
     }
+    // Підкатегорія може лежати лише в категорії верхнього рівня того самого типу.
+    const top = new Map(d.categories.filter(c => c.parentId === undefined).map(c => [c.id, c.type]));
+    if (!d.categories.every(c => c.parentId === undefined || top.get(c.parentId) === c.type)) return false;
   }
   const positive = n => Number.isSafeInteger(n) && n > 0;
   return d.ops.every(o => o && typeof o.id === 'string' && ids.has(o.walletId) && positive(o.amount) &&
@@ -63,4 +66,51 @@ function filterOps(ops, { type, walletId, from, to }) {
   return ops.filter(o => (!type || o.type === type) &&
     (!walletId || o.walletId === walletId || o.toWalletId === walletId) &&
     (!from || o.date >= from) && (!to || o.date <= to));
+}
+
+// Доходи й витрати окремо по валютах. Перекази не є ні тим, ні іншим.
+function totalsByCurrency(ops, currencyOf) {
+  const result = { income: {}, expense: {} };
+  for (const o of ops) {
+    if (o.type === 'transfer') continue;
+    const c = currencyOf(o.walletId);
+    result[o.type][c] = (result[o.type][c] || 0) + o.amount;
+  }
+  return result;
+}
+
+// Суми за категоріями; сума категорії включає її підкатегорії.
+function categoryBreakdown(ops, categories, currencyOf, type, currency) {
+  const byId = new Map(categories.map(c => [c.id, c]));
+  const groups = new Map();
+  for (const o of ops) {
+    if (o.type !== type || currencyOf(o.walletId) !== currency) continue;
+    const c = byId.get(o.categoryId);
+    const topId = c ? (c.parentId || c.id) : '';
+    const group = groups.get(topId) || { name: topId ? byId.get(topId).name : 'Без категорії', total: 0, children: new Map() };
+    groups.set(topId, group);
+    group.total += o.amount;
+    const childName = c && c.parentId ? c.name : '';
+    group.children.set(childName, (group.children.get(childName) || 0) + o.amount);
+  }
+  const bySum = (a, b) => b.total - a.total;
+  return [...groups.values()].sort(bySum).map(g => ({
+    name: g.name,
+    total: g.total,
+    children: g.children.size === 1 && g.children.has('') ? [] :
+      [...g.children].map(([name, total]) => ({ name: name || 'без підкатегорії', total })).sort(bySum)
+  }));
+}
+
+// Дні місяця «РРРР-ММ» з порожніми клітинками на початку; тиждень починається з понеділка.
+function monthCells(month) {
+  const [y, m] = month.split('-').map(Number);
+  const blanks = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [...Array(blanks).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)];
+}
+
+function shiftMonth(month, step) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + step, 1)).toISOString().slice(0, 7);
 }
