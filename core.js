@@ -104,18 +104,21 @@ function categoryBreakdown(ops, categories, currencyOf, type, currency) {
     if (o.type !== type || currencyOf(o.walletId) !== currency) continue;
     const c = byId.get(o.categoryId);
     const topId = c ? (c.parentId || c.id) : '';
-    const group = groups.get(topId) || { name: topId ? byId.get(topId).name : 'Без категорії', total: 0, children: new Map() };
+    const group = groups.get(topId) || { id: topId, name: topId ? byId.get(topId).name : 'Без категорії', total: 0, children: new Map() };
     groups.set(topId, group);
     group.total += o.amount;
-    const childName = c && c.parentId ? c.name : '';
-    group.children.set(childName, (group.children.get(childName) || 0) + o.amount);
+    const id = c ? c.id : '';
+    const child = group.children.get(id) || { id, name: c && c.parentId ? c.name : 'без підкатегорії', total: 0 };
+    group.children.set(id, child);
+    child.total += o.amount;
   }
   const bySum = (a, b) => b.total - a.total;
   return [...groups.values()].sort(bySum).map(g => ({
+    id: g.id,
     name: g.name,
     total: g.total,
-    children: g.children.size === 1 && g.children.has('') ? [] :
-      [...g.children].map(([name, total]) => ({ name: name || 'без підкатегорії', total })).sort(bySum)
+    // Один рядок «без підкатегорії» повторював би суму самої категорії.
+    children: g.children.size === 1 && g.children.has(g.id) ? [] : [...g.children.values()].sort(bySum)
   }));
 }
 

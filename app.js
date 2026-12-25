@@ -13,6 +13,7 @@ const groupForm = $('groupForm');
 let view = 'calendar';
 let calMonth = '';
 let sheetDay = ''; // день, відкритий у віконці
+let sheetCategory = null; // або категорія, операції якої там показано
 let currency = 'UAH'; // валюта сум на вкладці «Операції»
 const openMonths = new Set();
 const openWeeks = new Set();
@@ -289,41 +290,57 @@ function sumColumns(ops, labels) {
     });
 }
 
-// Категорії з підкатегоріями згорнуті; scope розрізняє однакові списки в різних місцях.
-function categoryList(ops, type, currencyCode, scope) {
+// Натискання на категорію відкриває її операції за той самий період; стрілка розгортає підкатегорії.
+function categoryList(ops, type, currencyCode, period) {
   const list = element('ul', 'categories');
+  const link = (name, total, ids, title) => {
+    const button = element('button', 'catLink');
+    button.type = 'button';
+    button.append(element('span', '', name), element('b', '', money(total, currencyCode)));
+    button.onclick = () => openCategory({ ...period, type, currency: currencyCode, ids, title });
+    return button;
+  };
   for (const group of categoryBreakdown(ops, data.categories, currencyOf, type, currencyCode)) {
-    const total = money(group.total, currencyCode);
-    if (!group.children.length) { list.append(row(group.name, total)); continue; }
-    const key = ['sub', scope, type, currencyCode, group.name].join('|');
-    const details = element('details', 'subs');
-    details.open = openLists.has(key);
-    details.ontoggle = () => { if (details.open) openLists.add(key); else openLists.delete(key); };
-    const name = element('span', '', group.name);
-    const count = group.children.filter(c => c.name !== 'без підкатегорії').length;
-    name.append(element('small', '', `підкатегорії: ${count}`));
-    const summary = element('summary');
-    summary.append(name, element('b', '', total));
-    const children = element('ul');
-    children.append(...group.children.map(child => {
-      const li = row('↳ ' + child.name, money(child.total, currencyCode));
-      li.classList.add('child');
-      return li;
-    }));
-    details.append(summary, children);
-    const li = element('li', 'withSubs');
-    li.append(details);
+    const li = element('li', 'cat');
+    // Уся категорія разом із підкатегоріями; порожній id означає «Без категорії».
+    const ids = group.id ? [group.id, ...data.categories.filter(c => c.parentId === group.id).map(c => c.id)] : [''];
+    const main = link(group.name, group.total, ids, group.name);
+    li.append(main);
+    if (group.children.length) {
+      const key = ['sub', period.scope, type, currencyCode, group.id].join('|');
+      const count = group.children.filter(c => c.id !== group.id).length;
+      const children = element('ul', 'subs');
+      children.append(...group.children.map(child => {
+        const item = element('li', 'cat child');
+        item.append(link('↳ ' + child.name, child.total, [child.id], `${group.name} → ${child.name}`));
+        return item;
+      }));
+      const toggle = element('button', 'toggle');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-label', 'Підкатегорії: ' + group.name);
+      const sync = () => {
+        const open = openLists.has(key);
+        toggle.textContent = `${open ? '▾' : '▸'} ${count}`;
+        toggle.setAttribute('aria-expanded', open);
+        children.hidden = !open;
+      };
+      toggle.onclick = () => { if (!openLists.delete(key)) openLists.add(key); sync(); };
+      sync();
+      main.querySelector('span').append(element('small', '', 'підкатегорії'));
+      li.prepend(toggle);
+      li.append(children);
+    }
     list.append(li);
   }
   return list;
 }
 
-function renderBreakdown(ops) {
+function renderBreakdown(ops, range) {
   const totals = totalsByCurrency(ops, currencyOf);
   const blocks = [];
   for (const [type, label] of [['expense', 'Витрати'], ['income', 'Доходи']]) {
     for (const currency of Object.keys(totals[type])) {
-      const list = categoryList(ops, type, currency, 'resume');
+      const list = categoryList(ops, type, currency, { ...range, scope: 'resume' });
       const key = type + currency;
       const details = element('details');
       details.open = openLists.has(key);
@@ -520,11 +537,11 @@ function periodButton(title, subtitle, ops, className) {
   return button;
 }
 
-function weekCategories(ops, scope) {
+function weekCategories(ops, period) {
   const box = element('div', 'weekCategories');
   for (const [type, label] of [['income', 'Доходи'], ['expense', 'Витрати']]) {
     if (!sumsFor(ops)[type]) continue;
-    box.append(element('h3', type, label), categoryList(ops, type, currency, scope));
+    box.append(element('h3', type, label), categoryList(ops, type, currency, period));
   }
   if (!box.children.length) box.append(element('p', '', `Доходів і витрат у ${currency} за цей тиждень немає.`));
   return box;
@@ -555,7 +572,7 @@ function renderMonths() {
       button.setAttribute('aria-expanded', openWeeks.has(key));
       button.onclick = () => { if (!openWeeks.delete(key)) openWeeks.add(key); renderOps(); };
       li.append(button);
-      if (openWeeks.has(key)) li.append(weekCategories(weekOps, key));
+      if (openWeeks.has(key)) li.append(weekCategories(weekOps, { from: week[0], to: week[6], scope: key }));
     }
     // Залишки на початок і кінець місяця лежать усередині нього.
     if (openMonths.has(month)) {
@@ -595,16 +612,33 @@ function closeSheetForm() {
 }
 
 function renderSheet() {
-  if (!sheetDay) return;
-  const ops = filtered(sheetDay, sheetDay);
-  $('sheetTitle').textContent = `${shortDate(sheetDay)}, ${weekday(sheetDay)}`;
+  if (!sheetDay && !sheetCategory) return;
+  let ops;
+  if (sheetCategory) {
+    const { from, to, type, currency: code, ids, title } = sheetCategory;
+    ops = filtered(from, to).filter(o => o.type === type && currencyOf(o.walletId) === code && ids.includes(o.categoryId || ''));
+    const dates = [from && 'з ' + shortDate(from), to && 'по ' + shortDate(to)].filter(Boolean).join(' ');
+    // Кінець місяця записаний як 31-ше, тому для місяця пишемо його назву.
+    const month = from.endsWith('-01') && to === from.slice(0, 8) + '31';
+    $('sheetTitle').textContent = title;
+    $('sheetPeriod').textContent = month ? monthName(from.slice(0, 7)) : dates || 'Увесь час';
+  } else {
+    ops = filtered(sheetDay, sheetDay);
+    $('sheetTitle').textContent = `${shortDate(sheetDay)}, ${weekday(sheetDay)}`;
+  }
+  $('sheetPeriod').hidden = !sheetCategory;
+  $('sheetAdd').hidden = !!sheetCategory;
   $('sheetTotals').replaceChildren(...totalRows(ops));
-  $('sheetOps').replaceChildren(...newestFirst(ops).map(opRow));
+  $('sheetOps').replaceChildren(...newestFirst(ops).map(o => {
+    const li = opRow(o);
+    // У списку за період потрібна дата кожної операції.
+    if (sheetCategory) li.firstChild.textContent = `${shortDate(o.date)} · ${li.firstChild.textContent}`;
+    return li;
+  }));
   $('sheetEmpty').hidden = ops.length > 0;
 }
 
-function openSheet(day) {
-  sheetDay = day;
+function showSheet() {
   closeSheetForm();
   renderSheet();
   // Повідомлення про помилки мають бути видні поверх віконця.
@@ -612,9 +646,22 @@ function openSheet(day) {
   if (!$('sheet').open) $('sheet').showModal();
 }
 
+function openSheet(day) {
+  sheetCategory = null;
+  sheetDay = day;
+  showSheet();
+}
+
+function openCategory(query) {
+  sheetDay = '';
+  sheetCategory = query;
+  showSheet();
+}
+
 function closeSheet() {
   closeSheetForm();
   sheetDay = '';
+  sheetCategory = null;
   document.querySelector('nav').before($('alert'));
   if ($('sheet').open) $('sheet').close();
 }
@@ -670,7 +717,7 @@ function renderOps() {
     $('balanceBefore').replaceChildren();
     $('balanceAfter').replaceChildren();
   } else renderBalance(ids, range.from, range.to);
-  if (resume) renderBreakdown(shown);
+  if (resume) renderBreakdown(shown, range);
   renderSheet();
 }
 
@@ -699,7 +746,7 @@ $('fab').onclick = () => { openSheet(today()); showSheetForm(today()); };
 $('sheetAdd').onclick = () => showSheetForm(sheetDay);
 $('sheetClose').onclick = closeSheet;
 $('cancelDayOp').onclick = () => { closeSheetForm(); renderSheet(); };
-$('sheet').onclose = () => { if (sheetDay) closeSheet(); };
+$('sheet').onclose = () => { if (sheetDay || sheetCategory) closeSheet(); };
 $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
 
 filterForm.onchange = renderOps;

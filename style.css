@@ -103,14 +103,14 @@ details.add[open] > summary { border-style: solid; }
 form.rename { display: flex; flex-wrap: wrap; gap: .4rem; width: 100%; margin: 0; }
 form.rename input { flex: 1 1 100%; }
 form.rename button { flex: 1; }
-li.withSubs, #months .weekCategories li.withSubs { display: block; padding: 0; }
-details.subs summary { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; }
-details.subs summary::before { content: '▸'; }
-details.subs[open] summary::before { content: '▾'; }
-details.subs summary span { flex: 1; overflow-wrap: anywhere; }
-details.subs summary small { display: inline-block; margin-left: .5rem; padding: 0 .4rem; border-radius: .6rem; background: #8883; font-size: .72rem; }
-details.subs ul { margin-left: .4rem; border-left: 3px solid #8886; }
 .sumRow b small { white-space: nowrap; }
 .monthBalance { padding-left: .75rem; }
 #updateBtn { width: 100%; margin-bottom: .6rem; }
 .version { text-align: center; font-size: .8rem; opacity: .6; }
+li.cat, #months .weekCategories li.cat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .25rem; padding: 0; }
+.cat > .catLink { flex: 1; display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; min-width: 0; padding: .3rem 0; background: transparent; color: CanvasText; border: 0; border-radius: 0; text-align: left; }
+.catLink span { flex: 1; overflow-wrap: anywhere; }
+.catLink span small { display: inline-block; margin-left: .5rem; font-size: .72rem; opacity: .65; }
+.cat > .toggle { min-width: 2.75rem; min-height: 2.25rem; padding: .2rem .4rem; background: #8883; color: CanvasText; }
+.cat > ul.subs { flex-basis: 100%; margin-left: .4rem; padding-left: .5rem; border-left: 3px solid #8886; }
+#sheetPeriod { margin: .2rem 0; opacity: .7; }
