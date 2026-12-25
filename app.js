@@ -853,4 +853,13 @@ openMonths.add(calMonth);
 render();
 updateRates();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  // Під час першого встановлення кнопка не потрібна: сторінка й так найновіша.
+  const hadVersion = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadVersion) $('updateBtn').hidden = false; });
+  navigator.serviceWorker.register('sw.js').then(registration => {
+    // Застосунок з початкового екрана може довго не перезавантажуватися, тому перевіряємо й при поверненні в нього.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) registration.update().catch(() => {}); });
+  });
+}
+$('updateBtn').onclick = () => location.reload();

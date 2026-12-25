@@ -112,3 +112,5 @@ details.subs summary small { display: inline-block; margin-left: .5rem; padding:
 details.subs ul { margin-left: .4rem; border-left: 3px solid #8886; }
 .sumRow b small { white-space: nowrap; }
 .monthBalance { padding-left: .75rem; }
+#updateBtn { width: 100%; margin-bottom: .6rem; }
+.version { text-align: center; font-size: .8rem; opacity: .6; }
