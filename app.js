@@ -223,11 +223,11 @@ function syncForm() {
   }
   const from = wallet(f.walletId.value), to = wallet(f.toWalletId.value);
   const exchange = transfer && from && to && from.currency !== to.currency;
-  document.querySelector('.transfer').hidden = !transfer;
-  document.querySelector('.exchange').hidden = !exchange;
+  opForm.querySelector('.transfer').hidden = !transfer;
+  opForm.querySelector('.exchange').hidden = !exchange;
   f.toAmount.required = !!exchange;
   $('fromLabel').textContent = transfer ? 'Звідки' : 'Гаманець';
-  document.querySelector('.category').hidden = transfer;
+  opForm.querySelector('.category').hidden = transfer;
   fillCategories();
 }
 
