@@ -25,8 +25,6 @@
 </nav>
 
 <div id="home" hidden>
-<section><h2>Разом</h2><ul id="totals"></ul></section>
-
 <section><h2>Гаманці</h2><ul id="wallets"></ul><div id="walletGroups"></div>
 <p id="noWallets" hidden>Додайте перший гаманець у вкладці «Налаштування».</p></section>
 
@@ -45,6 +43,8 @@
 <button type="button" id="cancelDayOp" class="secondary" hidden>Скасувати</button>
 </form></section></div>
 </details>
+
+<details class="group" id="totalsBox"><summary><span>Разом</span><b id="grandTotal"></b></summary><ul id="totals"></ul></details>
 
 </div>
 
@@ -183,7 +183,7 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 34</p>
+<p class="version">Версія 35</p>
 </div>
 </main>
 <p id="toast" role="status"></p>

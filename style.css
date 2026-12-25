@@ -174,3 +174,6 @@ input, select, textarea, form.rename input, #walletSettings li select { font-siz
 /* Великі суми переносяться, а не розширюють сторінку на вузьких екранах. */
 #totalsBar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .col b { overflow-wrap: anywhere; }
+#totalsBox { margin-top: 1.5rem; font-size: 1.1rem; }
+#totalsBox summary span { font-weight: 700; }
+#totalsBox ul { font-size: 1rem; }

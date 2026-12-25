@@ -236,6 +236,7 @@ function render() {
   const totals = {};
   for (const w of data.wallets) totals[w.currency] = (totals[w.currency] || 0) + bal.get(w.id);
   $('totals').replaceChildren(...Object.entries(totals).map(([c, v]) => row(c, money(v, c))));
+  $('grandTotal').textContent = groupTotal(data.wallets, bal);
   const grouped = data.groups.length > 0;
   $('wallets').replaceChildren(...(grouped ? [] : data.wallets.map(w => row(w.name, walletValue(w, bal.get(w.id))))));
   $('walletGroups').replaceChildren(...(grouped ? groupBlocks('home', data.wallets, bal) : []));
