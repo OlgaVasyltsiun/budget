@@ -1131,8 +1131,10 @@ walletForm.onsubmit = e => {
   if (locked) return;
   const f = walletForm.elements;
   const name = f.name.value.trim();
-  const initial = parseAmount(f.initial.value || '0');
+  let initial = parseAmount(f.initial.value || '0');
   if (!name || initial === null) return showAlert('Перевірте назву й залишок.');
+  // На цифровій клавіатурі айфона немає мінуса, тому знак задає позначка.
+  if (f.negative.checked) initial = -Math.abs(initial) || 0;
   const item = withGroup({ id: newId(), name, currency: f.currency.value, initial }, f.groupId.value);
   // Звичайний список, а не режим порядку, і група нового гаманця розгорнута.
   reordering.wallets = false;
