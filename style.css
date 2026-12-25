@@ -173,7 +173,7 @@ label.check input { width: 1.3rem; height: 1.3rem; margin: 0; flex: none; }
 input, select, textarea, form.rename input, #walletSettings li select { font-size: 16px; }
 /* Великі суми переносяться, а не розширюють сторінку на вузьких екранах. */
 #totalsBar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.col b { overflow-wrap: anywhere; }
+.col b { overflow-wrap: anywhere; font-size: clamp(.72rem, 3.4vw, .95rem); }
 #totalsBox { margin-top: 1.5rem; font-size: 1.1rem; }
 #totalsBox summary span { font-weight: 700; }
 #totalsBox ul { font-size: 1rem; }
