@@ -41,6 +41,8 @@ function renderBankCard() {
   $('monoSetup').hidden = saved;
   $('monoReady').hidden = !saved;
   $('bankBtn').hidden = !saved;
+  // Кнопка виписки з'являється після першого імпорту.
+  $('raifBtn').hidden = !(data.bank || {}).raif;
 }
 
 async function monoGet(path, kind, run) {
@@ -90,6 +92,7 @@ function labelled(text, input) {
 }
 
 function openBank() {
+  $('bankTitle').textContent = 'monobank';
   bankStatus('');
   $('bankDialog').showModal();
   if (monoToken) showAccounts(); else showUnlock();
@@ -192,9 +195,10 @@ function fetchStatements(accounts) {
 }
 
 // Список нових операцій: нічого не записується, доки не натиснути «Зберегти».
-function showReview(candidates, done) {
+function showReview(candidates, done, after) {
   if (!candidates.length) {
-    save({ ...data, bank: { ...data.bank, synced: { ...data.bank.synced, ...done } } });
+    save({ ...data, bank: { ...data.bank, synced: { ...data.bank?.synced, ...done } } });
+    if (after) return after('Нових операцій немає.');
     $('bankBody').replaceChildren(element('p', '', 'Нових операцій немає.'));
     return;
   }
@@ -250,15 +254,22 @@ function showReview(candidates, done) {
   for (const c of candidates) {
     c.paired = c.type === 'transfer';
     c.bankType = c.type;
+    // Якщо таку операцію вже робили переказом (зняття готівки тощо), пропонуємо те саме.
+    const other = data.bank?.transfers?.[c.walletId + '|' + ruleKey(c.type, c.note)];
+    if (!c.paired && other && wallet(other)) {
+      c.other = other;
+      c.type = 'transfer';
+    }
   }
   draw();
   count();
-  bankForm(() => saveImport(candidates, done), element('p', '', 'Перевірте список і категорії. Зняті позначки не запишуться й більше не пропонуватимуться.'), list, button);
+  bankForm(() => saveImport(candidates, done, after), element('p', '', 'Перевірте список і категорії. Зняті позначки не запишуться й більше не пропонуватимуться.'), list, button);
 }
 
-function saveImport(candidates, done) {
-  const rules = { ...data.bank.rules };
-  const skipped = [...(data.bank.skipped || [])];
+function saveImport(candidates, done, after) {
+  const rules = { ...data.bank?.rules };
+  const transfers = { ...data.bank?.transfers };
+  const skipped = [...(data.bank?.skipped || [])];
   const ops = [];
   for (const c of candidates) {
     if (!c.include) { skipped.push(...c.bankIds); continue; }
@@ -268,18 +279,104 @@ function saveImport(candidates, done) {
       // Зарахування від свого гаманця записується як переказ із нього на картку.
       const incoming = c.bankType === 'income';
       Object.assign(op, { walletId: incoming ? c.other : c.walletId, toWalletId: incoming ? c.walletId : c.other, toAmount: c.amount });
-    } else if (c.categoryId) {
-      op.categoryId = c.categoryId;
-      rules[ruleKey(c.type, c.note)] = c.categoryId;
+      transfers[c.walletId + '|' + ruleKey(c.bankType, c.note)] = c.other;
+    } else {
+      delete transfers[c.walletId + '|' + ruleKey(c.bankType, c.note)];
+      if (c.categoryId) {
+        op.categoryId = c.categoryId;
+        rules[ruleKey(c.type, c.note)] = c.categoryId;
+      }
     }
     ops.push(op);
   }
   // Найстаріші першими, щоб у списках порядок був як у банку.
-  const bank = { ...data.bank, rules, skipped: skipped.slice(-3000), synced: { ...data.bank.synced, ...done } };
+  const bank = { ...data.bank, rules, transfers, skipped: skipped.slice(-3000), synced: { ...data.bank?.synced, ...done } };
   if (!save({ ...data, ops: [...data.ops, ...ops.reverse()], bank })) return;
+  if (after) return after(`Додано операцій: ${ops.length}.`);
   $('bankDialog').close();
   toast(`Додано операцій: ${ops.length}`);
 }
+
+// ---- Райффайзен: імпорт файлу виписки ----
+async function readStatement(file) {
+  const bytes = await file.arrayBuffer();
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { text = new TextDecoder('windows-1251').decode(bytes); }
+  return parseRaiffeisen(text);
+}
+
+function showStatement(statement) {
+  $('bankTitle').textContent = 'Райффайзен';
+  bankStatus('');
+  $('bankDialog').showModal();
+  if (!statement || !statement.operations.length) {
+    $('bankBody').replaceChildren(element('p', '', 'У файлі не знайдено операцій. Потрібна виписка з MyRaif у форматі CSV.'));
+    return;
+  }
+  const { currency: code, operations } = statement;
+  const dates = operations.map(o => localDate(o.time)).sort();
+  const select = element('select');
+  select.required = true;
+  select.append(new Option('— виберіть гаманець —', ''), ...walletOptgroups().map(group => {
+    for (const option of [...group.children]) if (wallet(option.value).currency !== code) option.remove();
+    return group;
+  }).filter(group => group.children.length));
+  const saved = data.bank?.raif?.[code];
+  if (wallet(saved?.wallet)) select.value = saved.wallet;
+  const since = element('input');
+  since.type = 'date';
+  since.required = true;
+  since.value = saved?.since || dates[0];
+  bankForm(() => {
+    const walletId = select.value;
+    if (!wallet(walletId)) return bankStatus('Виберіть гаманець.');
+    const raif = { ...data.bank?.raif, [code]: { wallet: walletId, since: since.value } };
+    if (!save({ ...data, bank: { ...data.bank, raif } })) return;
+    renderBankCard();
+    bankStatus('');
+    const items = operations.filter(o => localDate(o.time) >= since.value)
+      .map(item => ({ walletId, currency: code, item }));
+    showReview(monoCandidates(items, data), {}, message => showBalanceCheck(statement, walletId, message));
+  }, element('p', '', `У файлі операцій: ${operations.length}, з ${shortDate(dates[0])} по ${shortDate(dates[dates.length - 1])}. Валюта: ${code}.`),
+    labelled('Гаманець цієї картки', select), labelled('Брати операції з дати', since), element('button', '', 'Далі'));
+  if (!select.options[1]) bankStatus(`Немає гаманця у валюті ${code}. Спочатку створіть його в налаштуваннях.`);
+}
+
+// Порівнюємо залишок з банком і за бажанням виправляємо початковий залишок гаманця.
+function showBalanceCheck(statement, walletId, message) {
+  const w = wallet(walletId);
+  const last = localDate(statement.operations[0].time);
+  const mine = balances({ wallets: data.wallets, ops: data.ops.filter(o => o.date <= last) }).get(walletId);
+  const bank = statement.endBalance;
+  const parts = [element('p', '', message)];
+  if (bank !== null) {
+    parts.push(element('p', '', `Залишок у виписці: ${money(bank, w.currency)}. У застосунку на ${shortDate(last)}: ${money(mine, w.currency)}.`));
+    if (bank !== mine) {
+      const fix = element('button', 'secondary', 'Вирівняти з банком');
+      fix.type = 'button';
+      fix.onclick = () => {
+        if (!confirm(`Змінити початковий залишок гаманця «${w.name}» на ${money(w.initial + bank - mine, w.currency)}? Операції не зміняться.`)) return;
+        if (save({ ...data, wallets: data.wallets.map(x => x.id === walletId ? { ...x, initial: x.initial + bank - mine } : x) }))
+          showBalanceCheck(statement, walletId, 'Залишок вирівняно.');
+      };
+      parts.push(element('p', '', `Різниця: ${money(bank - mine, w.currency)}.`), fix);
+    } else parts.push(element('p', '', 'Залишки збігаються ✓'));
+  }
+  const done = element('button', '', 'Готово');
+  done.type = 'button';
+  done.onclick = () => $('bankDialog').close();
+  $('bankBody').replaceChildren(...parts, done);
+}
+
+$('raifFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try { showStatement(await readStatement(file)); }
+  catch { showAlert('Не вдалося прочитати файл.'); }
+};
+$('raifBtn').onclick = () => $('raifFile').click();
 
 $('monoForm').onsubmit = async e => {
   e.preventDefault();
@@ -304,6 +401,7 @@ $('monoRemove').onclick = () => {
   renderBankCard();
 };
 $('monoOpen').onclick = $('bankBtn').onclick = openBank;
+$('raifOpen').onclick = () => $('raifFile').click();
 $('bankClose').onclick = () => $('bankDialog').close();
 $('bankDialog').onclose = () => { monoRun++; };
 renderBankCard();

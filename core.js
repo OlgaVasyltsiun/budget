@@ -268,6 +268,8 @@ const MCC_WORDS = [
   [[4111, 4112, 4131], ['транспорт', 'проїзд']],
   [[4814, 4816], ['зв’язок', "зв'язок", 'мобіл', 'інтернет']],
   [[4900], ['комунал']],
+  [[5200, 5211, 5231, 5251, 5712, 5719, 5722], ['ремонт', 'будів', 'дім', 'дому']],
+  [[4215], ['доставк', 'пошт']],
   [[5621, 5631, 5651, 5661, 5691, 5699], ['одяг', 'взуття']]
 ];
 
@@ -336,5 +338,65 @@ function monoCandidates(items, data) {
       o.amount === c.amount && o.date === c.date);
     if (index >= 0) { c.duplicate = true; manual.splice(index, 1); }
   }
+  // Другий бік переказу, який уже записано з іншої картки.
+  const transfers = data.ops.filter(o => o.type === 'transfer');
+  for (const c of result) {
+    if (c.duplicate || c.type === 'transfer') continue;
+    const index = transfers.findIndex(o => o.date === c.date && (c.type === 'income'
+      ? o.toWalletId === c.walletId && o.toAmount === c.amount
+      : o.walletId === c.walletId && o.amount === c.amount));
+    if (index >= 0) { c.duplicate = true; transfers.splice(index, 1); }
+  }
   return result.reverse();
+}
+
+// ---- Райффайзен: читання виписки CSV з MyRaif ----
+function parseRaiffeisen(text) {
+  const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.split(';')
+    .map(cell => cell.trim().replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"')));
+  const head = rows.findIndex(r => r[0].startsWith('Дата і час'));
+  if (head < 0) return null;
+  const column = name => rows[head].findIndex(cell => cell.startsWith(name));
+  const col = {
+    time: 0, details: column('Деталі'), mcc: column('MCC'), amount: column('Сума у валюті рахунку'),
+    fee: column('Сума комісій'), balance: column('Залишок після')
+  };
+  if (col.details < 0 || col.amount < 0) return null;
+  const minor = value => {
+    const s = String(value || '').replace(/\s/g, '').replace(',', '.');
+    return /^-?\d+(\.\d+)?$/.test(s) ? Math.round(Number(s) * 100) : null;
+  };
+  const info = label => {
+    const line = rows.slice(0, head).map(r => r.join(';')).find(l => l.startsWith(label));
+    return line ? line.slice(label.length).replace(/^[\s:]+|[;\s]+$/g, '') : '';
+  };
+  const operations = [];
+  for (const r of rows.slice(head + 1)) {
+    const m = /^(\d\d)\.(\d\d)\.(\d{4})(?:\s+(\d\d):(\d\d)(?::(\d\d))?)?$/.exec(r[0]);
+    const amount = minor(r[col.amount]);
+    if (!m || !amount) continue;
+    operations.push({
+      stamp: r[0], time: Math.floor(new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0)).getTime() / 1000),
+      description: r[col.details], mcc: Number(r[col.mcc]) || 0, amount,
+      fee: Math.abs(minor(r[col.fee]) || 0), balance: minor(r[col.balance])
+    });
+  }
+  // Виписка йде від новіших до давніших. Якщо залишки показують, що комісія не входить у суму, додаємо її.
+  operations.forEach((o, i) => {
+    const older = operations[i + 1];
+    if (o.fee && older && o.balance !== null && older.balance !== null && o.balance - older.balance === o.amount - o.fee)
+      o.amount -= o.fee;
+  });
+  // У файлі немає номерів операцій, тому складаємо їх із дати, суми та опису.
+  const counts = new Map();
+  const currencyCode = info('Валюта рахунку') || 'UAH';
+  for (const o of operations) {
+    const key = `raif:${currencyCode}:${o.stamp}:${o.amount}:${o.description}`;
+    const n = counts.get(key) || 0;
+    counts.set(key, n + 1);
+    o.id = n ? `${key}#${n}` : key;
+    o.operationAmount = o.amount;
+  }
+  return { currency: currencyCode, endBalance: minor(info('Баланс на кінець періоду')),
+    startBalance: minor(info('Баланс на початок періоду')), operations };
 }

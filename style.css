@@ -219,7 +219,9 @@ div.category { display: grid; gap: .2rem; }
 /* Віконце з пошуком стоїть угорі, щоб клавіатура айфона не закривала результати. */
 #catPicker.searching { height: 88vh; margin: env(safe-area-inset-top) auto auto; border-radius: 0 0 1rem 1rem; }
 .card.bank { --accent: #222; --tint: rgba(128, 128, 128, .12); }
-#bankBtn { width: 100%; margin-bottom: .6rem; background: transparent; color: inherit; border: 1px solid #8886; }
+.bankRow { display: flex; gap: .5rem; }
+.bankRow button { flex: 1; margin-bottom: .6rem; background: transparent; color: inherit; border: 1px solid #8886; }
+.card.raif { --accent: #7a6400; --tint: rgba(255, 214, 0, .14); }
 #bankDialog { height: 92vh; max-height: 92vh; }
 #bankDialog .sheetHead { position: sticky; top: 0; background: Canvas; padding: .5rem 1rem; border-bottom: 1px solid #8884; z-index: 1; }
 #bankDialog h2 { margin: 0; }

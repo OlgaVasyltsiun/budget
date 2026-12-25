@@ -49,7 +49,8 @@
 </div>
 
 <div id="history">
-<button type="button" id="bankBtn" hidden>⟳ Оновити з monobank</button>
+<div class="bankRow"><button type="button" id="bankBtn" hidden>⟳ monobank</button><button type="button" id="raifBtn" hidden>⤒ Виписка Райффайзен</button></div>
+<input type="file" id="raifFile" accept=".csv,text/csv,text/comma-separated-values" hidden>
 <div class="periodNav">
 <button type="button" id="prevBtn" aria-label="Попередній період">‹</button>
 <h2 id="periodTitle"></h2>
@@ -196,12 +197,16 @@
 <button type="button" id="monoRemove" class="secondary">Видалити токен</button>
 </div>
 </section>
+<section class="card raif"><h2><span aria-hidden="true">🏦</span> Райффайзен</h2>
+<p>Сформуйте в MyRaif виписку у форматі CSV і виберіть цей файл. Він читається лише на телефоні й нікуди не надсилається.</p>
+<button type="button" id="raifOpen">Вибрати файл виписки</button>
+</section>
 <section class="card backup"><h2><span aria-hidden="true">💾</span> Резервна копія</h2>
 <p id="backupInfo"></p>
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 44</p>
+<p class="version">Версія 45</p>
 </div>
 </main>
 <dialog id="catPicker" aria-labelledby="catTitle">
