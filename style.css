@@ -161,3 +161,6 @@ html, body { overscroll-behavior-x: none; }
 #homeOpSlot h2 { display: none; }
 #toast { position: fixed; left: 1rem; right: 5.8rem; bottom: calc(1.6rem + env(safe-area-inset-bottom)); margin: 0; padding: .7rem 1rem; border-radius: .6rem; background: CanvasText; color: Canvas; font-size: .9rem; z-index: 2; pointer-events: none; }
 #toast:empty { visibility: hidden; }
+#walletSettings li[hidden] { display: none; }
+button.groupToggle { display: flex; align-items: center; gap: .4rem; width: 100%; min-height: 2.75rem; padding: 0; background: transparent; color: inherit; border: 0; text-align: left; font: inherit; font-weight: 600; }
+button.groupToggle span { flex: 0 1 auto; overflow-wrap: anywhere; min-width: 0; }

@@ -455,6 +455,26 @@ const groupOptions = () => data.groups.length ? sortedGroups().map(g => new Opti
   : [new Option(DEFAULT_GROUP, '')];
 
 // Усі групи, і порожні теж, а всередині кожної її гаманці.
+// Гаманці групи в налаштуваннях заховані, доки не натиснути на її назву.
+function foldGroup(head, rows, groupId) {
+  const key = 'settings|' + groupId;
+  const label = head.querySelector('span');
+  const toggle = element('button', 'groupToggle');
+  toggle.type = 'button';
+  const name = element('span', '', label.textContent);
+  const sign = element('small');
+  toggle.append(sign, name, element('small', '', `(${rows.length})`));
+  const sync = () => {
+    const open = openLists.has(key);
+    sign.textContent = open ? '▾' : '▸';
+    toggle.setAttribute('aria-expanded', open);
+    for (const li of rows) li.hidden = !open;
+  };
+  toggle.onclick = () => { if (!openLists.delete(key)) openLists.add(key); sync(); };
+  sync();
+  label.replaceChildren(toggle);
+}
+
 function renderWalletSettings(bal) {
   $('walletSettings').replaceChildren(...sortedGroups().map(g => {
     const wallets = data.wallets.filter(w => w.groupId === g.id);
@@ -462,11 +482,13 @@ function renderWalletSettings(bal) {
       const head = moveRow('📂 ' + g.name, 'groups', g.id, () => true);
       head.classList.add('groupTitle');
       const list = element('ul');
-      list.append(head, ...wallets.map(w => {
+      const rows = wallets.map(w => {
         const li = moveRow(w.name, 'wallets', w.id, (x, item) => x.groupId === item.groupId);
         li.classList.add('child');
         return li;
-      }));
+      });
+      list.append(head, ...rows);
+      foldGroup(head, rows, g.id);
       return list;
     }
     const title = row('📂 ' + g.name, '', () => {
@@ -480,7 +502,7 @@ function renderWalletSettings(bal) {
       save({ ...data, groups: data.groups.map(x => x.id === g.id ? { ...x, name } : x) });
     });
     const list = element('ul');
-    list.append(title, ...wallets.map(w => {
+    const rows = wallets.map(w => {
       const li = row(w.name, money(bal.get(w.id), w.currency), () => {
         if (data.ops.some(o => o.walletId === w.id || o.toWalletId === w.id))
           return showAlert('Спочатку видаліть операції цього гаманця.');
@@ -505,7 +527,9 @@ function renderWalletSettings(bal) {
       }
       renameButton(li, w.name, name => save({ ...data, wallets: data.wallets.map(x => x.id === w.id ? { ...x, name } : x) }));
       return li;
-    }));
+    });
+    list.append(title, ...rows);
+    foldGroup(title, rows, g.id);
     return list;
   }));
 }
