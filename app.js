@@ -209,6 +209,11 @@ function fillCategories() {
 }
 
 // Обране зберігається у прихованому полі categoryId, а на кнопці видно весь шлях.
+function categoryTone(c) {
+  while (c.parentId) c = category(c.parentId);
+  return 'tone' + data.categories.filter(x => x.type === c.type && !x.parentId).indexOf(c) % 8;
+}
+
 function renderCategoryPicker() {
   const c = category(opForm.elements.categoryId.value);
   $('categoryBtn').textContent = c ? categoryName(c) : 'Без категорії';
@@ -218,10 +223,15 @@ function renderCategoryPicker() {
 function openCategoryPicker() {
   const field = opForm.elements.categoryId;
   const items = [{ id: '', name: 'Без категорії', depth: 0 },
-    ...categoryTree(opForm.elements.type.value).map(c => ({ id: c.id, name: c.name, depth: categoryDepth(c) }))];
+    ...categoryTree(opForm.elements.type.value)
+      .map(c => ({ id: c.id, name: c.name, depth: categoryDepth(c), tone: categoryTone(c) }))];
   let selected;
+  $('catTitle').textContent = 'Категорія';
+  $('catSearch').hidden = true;
+  $('catPicker').classList.remove('searching');
   $('catList').replaceChildren(...items.map(item => {
     const li = element('li', 'level' + item.depth);
+    if (item.tone) li.classList.add(item.tone);
     const button = element('button', 'pick', item.name);
     button.type = 'button';
     if (item.id === field.value) {
@@ -262,6 +272,70 @@ function foldCategory(li, c) {
   label.replaceChildren(toggle);
 }
 
+// Вибір батьківської категорії: спочатку лише основні, глибші рівні відкриваються стрілкою або пошуком.
+const openParents = new Set();
+
+function renderParentList() {
+  const select = categoryForm.elements.parentId;
+  const query = $('catSearch').value.trim().toLocaleLowerCase('uk');
+  const allowed = [...select.options].slice(1).map(o => category(o.value));
+  const choose = id => {
+    select.value = id;
+    renderParentButton();
+    $('catPicker').close();
+  };
+  const line = (id, name, depth, tone, childCount) => {
+    const li = element('li', 'level' + depth);
+    if (tone) li.classList.add(tone);
+    if (childCount) {
+      const toggle = element('button', 'open', openParents.has(id) ? '▾' : '▸');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-label', 'Підкатегорії: ' + name);
+      toggle.setAttribute('aria-expanded', openParents.has(id));
+      toggle.onclick = () => {
+        if (!openParents.delete(id)) openParents.add(id);
+        renderParentList();
+      };
+      li.append(toggle);
+    }
+    const button = element('button', 'pick', name);
+    button.type = 'button';
+    if (id === select.value) button.setAttribute('aria-current', 'true');
+    button.onclick = () => choose(id);
+    li.append(button);
+    return li;
+  };
+  let rows;
+  if (query) {
+    rows = allowed.filter(c => c.name.toLocaleLowerCase('uk').includes(query))
+      .map(c => line(c.id, categoryName(c), 0, categoryTone(c), 0));
+    if (!rows.length) rows = [element('li', 'none', 'Нічого не знайдено.')];
+  } else {
+    const branch = parentId => allowed.filter(c => c.parentId === parentId).flatMap(c => {
+      const count = allowed.filter(x => x.parentId === c.id).length;
+      return [line(c.id, c.name, categoryDepth(c), categoryTone(c), count),
+        ...(openParents.has(c.id) ? branch(c.id) : [])];
+    });
+    rows = [line('', '— це основна категорія —', 0, '', 0), ...branch(undefined)];
+  }
+  $('catList').replaceChildren(...rows);
+}
+
+function openParentPicker() {
+  openParents.clear();
+  $('catPicker').classList.add('searching');
+  $('catTitle').textContent = 'Всередині категорії';
+  $('catSearch').value = '';
+  $('catSearch').hidden = false;
+  renderParentList();
+  $('catPicker').showModal();
+}
+
+function renderParentButton() {
+  const c = category(categoryForm.elements.parentId.value);
+  $('parentBtn').textContent = c ? categoryName(c) : '— це основна категорія —';
+}
+
 function fillParents() {
   const select = categoryForm.elements.parentId;
   const old = select.value;
@@ -271,6 +345,7 @@ function fillParents() {
   const list = categoryTree(type).filter(c => categoryDepth(c) <= deepest);
   select.replaceChildren(new Option('— це основна категорія —', ''), ...list.map(c => new Option(categoryName(c), c.id)));
   if (list.some(c => c.id === old)) select.value = old;
+  renderParentButton();
 }
 
 function syncForm() {
@@ -313,6 +388,7 @@ function render() {
           (x, item) => x.type === item.type && (x.parentId || '') === (item.parentId || ''));
         if (c.parentId) li.classList.add('child', 'level' + categoryDepth(c));
         foldCategory(li, c);
+        li.classList.add(categoryTone(c));
         return li;
       }
       const li = row(c.name, '', () => {
@@ -330,6 +406,7 @@ function render() {
         save({ ...data, categories: data.categories.map(x => x.id === c.id ? { ...x, name } : x) });
       });
       foldCategory(li, c);
+      li.classList.add(categoryTone(c));
       return li;
     }));
   }
@@ -766,7 +843,7 @@ function toast(text) {
 function showAdded(selector) {
   const li = document.querySelector(selector);
   if (!li) return;
-  li.closest('details').open = true;
+  for (let box = li.closest('details'); box; box = box.parentElement.closest('details')) box.open = true;
   li.scrollIntoView({ block: 'center', behavior: 'smooth' });
   li.classList.add('added');
   setTimeout(() => li.classList.remove('added'), 2500);
@@ -1111,6 +1188,8 @@ function renderBars(ops, query) {
 chartForm.onchange = renderCharts;
 chartForm.onsubmit = e => e.preventDefault();
 $('categoryBtn').onclick = openCategoryPicker;
+$('parentBtn').onclick = openParentPicker;
+$('catSearch').oninput = renderParentList;
 $('catClose').onclick = () => $('catPicker').close();
 for (const button of document.querySelectorAll('[data-reorder]'))
   button.onclick = () => { reordering[button.dataset.reorder] = !reordering[button.dataset.reorder]; showAlert(''); render(); };

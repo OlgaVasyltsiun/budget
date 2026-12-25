@@ -181,8 +181,8 @@ input, select, textarea, form.rename input, #walletSettings li select { font-siz
 .balanceBox > details.group, .balanceBox > ul { margin-left: .5rem; }
 #settings li.child.level2 { padding-left: 2.5rem; }
 div.category { display: grid; gap: .2rem; }
-#categoryBtn { display: flex; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; background: transparent; color: CanvasText; border: 1px solid #8886; }
-#categoryBtn::after { content: '▾'; }
+.pickBtn { display: flex; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; background: transparent; color: CanvasText; border: 1px solid #8886; }
+.pickBtn::after { content: '▾'; }
 #catPicker { max-height: 88vh; }
 #catPicker .sheetHead { position: sticky; top: 0; background: Canvas; padding: .5rem 1rem; border-bottom: 1px solid #8884; }
 #catPicker h2 { margin: 0; }
@@ -197,3 +197,24 @@ div.category { display: grid; gap: .2rem; }
 #catList button.pick[aria-current] { background: rgba(31, 111, 92, .18); }
 #catList button.pick[aria-current]::after { content: '✓'; }
 #expenseCategories button.groupToggle, #incomeCategories button.groupToggle { font-weight: 400; }
+.catType > summary { font-weight: 700; border-bottom: 1px solid #8884; }
+/* Кожна основна категорія має свій колір; підкатегорії його успадковують. */
+.tone0 { --tone: 214, 92, 72; } .tone1 { --tone: 222, 150, 30; } .tone2 { --tone: 74, 150, 72; } .tone3 { --tone: 30, 150, 160; }
+.tone4 { --tone: 62, 120, 214; } .tone5 { --tone: 137, 94, 200; } .tone6 { --tone: 204, 80, 150; } .tone7 { --tone: 128, 128, 128; }
+#expenseCategories li, #incomeCategories li { border-left: 5px solid rgb(var(--tone)); padding-left: .6rem; padding-right: 0; margin-top: .2rem; border-bottom: 0; border-radius: .4rem; background: rgba(var(--tone), .10); }
+#expenseCategories li:not(.child), #incomeCategories li:not(.child) { margin-top: .5rem; background: rgba(var(--tone), .24); }
+#expenseCategories li:not(.child) button.groupToggle, #incomeCategories li:not(.child) button.groupToggle, #settings li:not(.child)[data-category] > span { font-weight: 700; }
+#expenseCategories li.child.level1, #incomeCategories li.child.level1 { margin-left: 1rem; }
+#settings #expenseCategories li.child.level2 { margin-left: 2rem; padding-left: .6rem; }
+#settings #expenseCategories li.added, #settings #incomeCategories li.added { background: rgba(255, 196, 0, .45); }
+#catList li[class*="tone"] { border-left: 5px solid rgb(var(--tone)); }
+#catList li[class*="tone"].level0 { background: rgba(var(--tone), .14); }
+#catList li.level0, #catList li.level1, #catList li.level2 { display: flex; align-items: stretch; }
+#catList li.level0 { margin-top: .3rem; }
+#catList button.open { flex: none; min-width: 2.75rem; padding: 0; background: transparent; color: CanvasText; border: 0; }
+#catList button.pick { flex: 1; min-width: 0; }
+#catList li.none { padding: 1rem 0; border: 0; }
+#catSearch { display: block; box-sizing: border-box; width: calc(100% - 2rem); margin: .6rem 1rem; }
+#catSearch[hidden] { display: none; }
+/* Віконце з пошуком стоїть угорі, щоб клавіатура айфона не закривала результати. */
+#catPicker.searching { height: 88vh; margin: env(safe-area-inset-top) auto auto; border-radius: 0 0 1rem 1rem; }
