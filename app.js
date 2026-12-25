@@ -280,7 +280,7 @@ const sumsFor = ops => {
 // Три колонки: дохід, витрати і різниця між ними.
 function sumColumns(ops, labels) {
   const { income, expense } = sumsFor(ops);
-  return [['Дохід', income, 'income'], ['Витр.', expense, 'expense'], ['Всього', income - expense, '']]
+  return [['Дохід', income, 'income'], ['Витр.', expense, 'expense'], ['Різниця', income - expense, '']]
     .map(([label, value, type]) => {
       const cell = element('span', 'col');
       if (labels) cell.append(element('small', '', label));
@@ -289,20 +289,41 @@ function sumColumns(ops, labels) {
     });
 }
 
+// Категорії з підкатегоріями згорнуті; scope розрізняє однакові списки в різних місцях.
+function categoryList(ops, type, currencyCode, scope) {
+  const list = element('ul', 'categories');
+  for (const group of categoryBreakdown(ops, data.categories, currencyOf, type, currencyCode)) {
+    const total = money(group.total, currencyCode);
+    if (!group.children.length) { list.append(row(group.name, total)); continue; }
+    const key = ['sub', scope, type, currencyCode, group.name].join('|');
+    const details = element('details', 'subs');
+    details.open = openLists.has(key);
+    details.ontoggle = () => { if (details.open) openLists.add(key); else openLists.delete(key); };
+    const name = element('span', '', group.name);
+    const count = group.children.filter(c => c.name !== 'без підкатегорії').length;
+    name.append(element('small', '', `підкатегорії: ${count}`));
+    const summary = element('summary');
+    summary.append(name, element('b', '', total));
+    const children = element('ul');
+    children.append(...group.children.map(child => {
+      const li = row('↳ ' + child.name, money(child.total, currencyCode));
+      li.classList.add('child');
+      return li;
+    }));
+    details.append(summary, children);
+    const li = element('li', 'withSubs');
+    li.append(details);
+    list.append(li);
+  }
+  return list;
+}
+
 function renderBreakdown(ops) {
   const totals = totalsByCurrency(ops, currencyOf);
   const blocks = [];
   for (const [type, label] of [['expense', 'Витрати'], ['income', 'Доходи']]) {
     for (const currency of Object.keys(totals[type])) {
-      const list = element('ul');
-      for (const group of categoryBreakdown(ops, data.categories, currencyOf, type, currency)) {
-        list.append(row(group.name, money(group.total, currency)));
-        for (const child of group.children) {
-          const li = row(child.name, money(child.total, currency));
-          li.classList.add('child');
-          list.append(li);
-        }
-      }
+      const list = categoryList(ops, type, currency, 'resume');
       const key = type + currency;
       const details = element('details');
       details.open = openLists.has(key);
@@ -494,26 +515,16 @@ function periodButton(title, subtitle, ops, className) {
   const name = element('span', 'title', title);
   if (subtitle) name.append(element('small', '', subtitle));
   const spent = element('b', 'expense', money(expense, currency));
-  spent.append(element('small', '', money(income - expense, currency)));
+  spent.append(element('small', '', 'різниця ' + money(income - expense, currency)));
   button.append(name, element('b', 'income', money(income, currency)), spent);
   return button;
 }
 
-function weekCategories(ops) {
+function weekCategories(ops, scope) {
   const box = element('div', 'weekCategories');
   for (const [type, label] of [['income', 'Доходи'], ['expense', 'Витрати']]) {
-    const groups = categoryBreakdown(ops, data.categories, currencyOf, type, currency);
-    if (!groups.length) continue;
-    const list = element('ul');
-    for (const group of groups) {
-      list.append(row(group.name, money(group.total, currency)));
-      for (const child of group.children) {
-        const li = row(child.name, money(child.total, currency));
-        li.classList.add('child');
-        list.append(li);
-      }
-    }
-    box.append(element('h3', type, label), list);
+    if (!sumsFor(ops)[type]) continue;
+    box.append(element('h3', type, label), categoryList(ops, type, currency, scope));
   }
   if (!box.children.length) box.append(element('p', '', `Доходів і витрат у ${currency} за цей тиждень немає.`));
   return box;
@@ -544,13 +555,16 @@ function renderMonths() {
       button.setAttribute('aria-expanded', openWeeks.has(key));
       button.onclick = () => { if (!openWeeks.delete(key)) openWeeks.add(key); renderOps(); };
       li.append(button);
-      if (openWeeks.has(key)) {
-        const box = weekCategories(weekOps);
-        const [before, after] = balanceBlocks('week' + key, selectedWallets(), week[0], week[6]);
-        box.prepend(...before);
-        box.append(...after);
-        li.append(box);
-      }
+      if (openWeeks.has(key)) li.append(weekCategories(weekOps, key));
+    }
+    // Залишки на початок і кінець місяця лежать усередині нього.
+    if (openMonths.has(month)) {
+      const [before, after] = balanceBlocks('month' + month, selectedWallets(), month + '-01', month + '-31');
+      const top = element('div', 'monthBalance'), bottom = element('div', 'monthBalance');
+      top.append(...before);
+      bottom.append(...after);
+      head.after(top);
+      li.append(bottom);
     }
     return li;
   }));
@@ -649,7 +663,13 @@ function renderOps() {
   if (view === 'days') renderDays(shown);
   if (view === 'calendar') renderCalendar();
   if (view === 'months') renderMonths();
-  renderBalance(ids, range.from, range.to);
+  // У «Місяцях» залишки показуються всередині місяців, у календарі — обидва під ним.
+  if (view === 'calendar') $('calendar').after($('balanceBefore'));
+  else $('days').before($('balanceBefore'));
+  if (view === 'months') {
+    $('balanceBefore').replaceChildren();
+    $('balanceAfter').replaceChildren();
+  } else renderBalance(ids, range.from, range.to);
   if (resume) renderBreakdown(shown);
   renderSheet();
 }
