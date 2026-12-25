@@ -1,5 +1,5 @@
 // Після зміни будь-якого файлу збільшіть номер версії, інакше телефон покаже стару.
-const CACHE = 'budget-v48';
+const CACHE = 'budget-v49';
 const FILES = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'bank.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -186,7 +186,15 @@ function walletOptgroups(wholeGroup) {
 
 function fill(select) {
   const old = select.value;
-  select.replaceChildren(...walletOptgroups());
+  const bal = balances(data);
+  const groups = walletOptgroups();
+  // У формі операції замість валюти показуємо поточний залишок (валюту видно з нього).
+  for (const group of groups)
+    for (const option of group.children) {
+      const w = wallet(option.value);
+      option.text = `${w.name} · ${money(bal.get(w.id), w.currency)}`;
+    }
+  select.replaceChildren(...groups);
   if (wallet(old)) select.value = old;
 }
 
