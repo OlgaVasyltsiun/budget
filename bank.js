@@ -344,10 +344,18 @@ async function xlsxRows(buffer) {
 async function readStatements(file) {
   const bytes = await file.arrayBuffer();
   const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
-  if (head[0] === 0x50 && head[1] === 0x4b) return parsePrivat(await xlsxRows(bytes)) || [];
+  if (head[0] === 0x25 && head[1] === 0x50) throw new Error('Це PDF. Потрібен файл CSV або XLSX.');
+  if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('Це старий формат XLS. Потрібен файл CSV або XLSX.');
   let text;
-  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-  catch { text = new TextDecoder('windows-1251').decode(bytes); }
+  if (head[0] === 0x50 && head[1] === 0x4b) {
+    const rows = await xlsxRows(bytes);
+    const privat = parsePrivat(rows);
+    if (privat) return privat;
+    text = rows.map(r => r.join(';')).join('\n');
+  } else {
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { text = new TextDecoder('windows-1251').decode(bytes); }
+  }
   const statement = parseRaiffeisen(text);
   return statement ? [statement] : [];
 }
@@ -433,7 +441,7 @@ $('statementFile').onchange = async e => {
   e.target.value = '';
   if (!file) return;
   try { showStatements(await readStatements(file)); }
-  catch { showAlert('Не вдалося прочитати файл.'); }
+  catch (err) { showAlert(err.message.startsWith('Це ') ? err.message : 'Не вдалося прочитати файл.'); }
 };
 $('statementBtn').onclick = () => $('statementFile').click();
 
