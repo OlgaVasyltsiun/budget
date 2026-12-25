@@ -171,10 +171,21 @@ function syncReorder() {
   }
 }
 
+// Гаманці у списках вибору згруповані так само, як на балансі.
+// З wholeGroup першим пунктом у кожній групі є вся група (для фільтрів).
+function walletOptgroups(wholeGroup) {
+  return walletsByGroup(data.wallets, data.groups).map(g => {
+    const box = document.createElement('optgroup');
+    box.label = g.name;
+    if (wholeGroup && g.id) box.append(new Option(`Уся група «${g.name}»`, 'g:' + g.id));
+    box.append(...g.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+    return box;
+  });
+}
+
 function fill(select) {
   const old = select.value;
-  select.replaceChildren(...walletsByGroup(data.wallets, data.groups).flatMap(g => g.wallets)
-    .map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  select.replaceChildren(...walletOptgroups());
   if (wallet(old)) select.value = old;
 }
 
@@ -207,8 +218,8 @@ function syncForm() {
   const f = opForm.elements;
   const transfer = f.type.value === 'transfer';
   if (transfer && f.toWalletId.value === f.walletId.value) {
-    const other = data.wallets.find(w => w.id !== f.walletId.value);
-    if (other) f.toWalletId.value = other.id;
+    const other = [...f.toWalletId.options].find(o => o.value !== f.walletId.value);
+    if (other) f.toWalletId.value = other.value;
   }
   const from = wallet(f.walletId.value), to = wallet(f.toWalletId.value);
   const exchange = transfer && from && to && from.currency !== to.currency;
@@ -782,9 +793,7 @@ function closeSheet() {
 function renderOps() {
   const f = filterForm.elements;
   const select = f.walletId, old = select.value;
-  select.replaceChildren(new Option('Усі гаманці', ''),
-    ...sortedGroups().map(g => new Option('Група: ' + g.name, 'g:' + g.id)),
-    ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  select.replaceChildren(new Option('Усі гаманці', ''), ...walletOptgroups(true));
   select.value = applyDefaultGroup && data.defaultGroupId ? 'g:' + data.defaultGroupId : old;
   if (select.selectedIndex < 0) select.value = '';
   applyDefaultGroup = false;
@@ -837,9 +846,7 @@ function renderOps() {
 function renderCharts() {
   const f = chartForm.elements;
   const select = f.walletId, old = select.value;
-  select.replaceChildren(new Option('Усі гаманці', ''),
-    ...sortedGroups().map(g => new Option('Група: ' + g.name, 'g:' + g.id)),
-    ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  select.replaceChildren(new Option('Усі гаманці', ''), ...walletOptgroups(true));
   select.value = applyChartGroup && data.defaultGroupId ? 'g:' + data.defaultGroupId : old;
   if (select.selectedIndex < 0) select.value = '';
   applyChartGroup = false;
