@@ -20,6 +20,7 @@ let view = 'calendar';
 let calMonth = '';
 let sheetDay = ''; // день, відкритий у віконці
 let quickAdd = false; // віконце відкрито кнопкою «±» лише заради нової операції
+let editingId = ''; // операція, яку зараз редагують
 let toastTimer;
 let sheetCategory = null; // або категорія, операції якої там показано
 let currency = 'UAH'; // валюта сум на вкладці «Операції»
@@ -476,7 +477,36 @@ function opRow(o) {
     if (confirm('Видалити цю операцію?')) save({ ...data, ops: data.ops.filter(x => x.id !== o.id) });
   });
   li.classList.add('op', o.type);
+  const edit = element('button', 'del edit', '✎');
+  edit.type = 'button';
+  edit.setAttribute('aria-label', 'Редагувати ' + title);
+  edit.onclick = () => editOp(o.id);
+  li.querySelector('.del').before(edit);
   return li;
+}
+
+// Та сама форма, що й для нової операції, але заповнена; відкривається у віконці.
+function editOp(id) {
+  const o = data.ops.find(x => x.id === id);
+  if (!o || locked) return;
+  const standalone = !$('sheet').open;
+  if (standalone) openSheet(o.date);
+  showSheetForm(o.date);
+  editingId = id;
+  // Відкрите лише для редагування віконце після нього закривається.
+  quickAdd = standalone;
+  const f = opForm.elements;
+  const input = minor => minor === undefined ? '' : String(minor / 100).replace('.', ',');
+  f.type.value = o.type;
+  f.walletId.value = o.walletId;
+  if (o.toWalletId) f.toWalletId.value = o.toWalletId;
+  syncForm();
+  f.categoryId.value = o.categoryId || '';
+  renderCategoryPicker();
+  f.amount.value = input(o.amount);
+  f.toAmount.value = input(o.toAmount);
+  f.note.value = o.note || '';
+  $('newOpTitle').textContent = 'Редагування';
 }
 
 const sumsFor = ops => {
@@ -864,6 +894,7 @@ function finishForm(form, message) {
 }
 
 function showSheetForm(date) {
+  editingId = '';
   opForm.reset();
   opForm.elements.date.value = date;
   fill(opForm.elements.walletId);
@@ -879,6 +910,8 @@ function closeSheetForm() {
   if ($('newOp').parentElement.id === 'dayOpSlot') {
     $('homeOpSlot').append($('newOp'));
     $('cancelDayOp').hidden = true;
+    // Дані редагованої операції не мають лишатися у формі нової.
+    if (editingId) { editingId = ''; opForm.reset(); render(); }
     opForm.elements.date.value = today();
     showAlert('');
   }
@@ -1351,13 +1384,23 @@ opForm.onsubmit = e => {
     if (!(op.toAmount > 0)) return showAlert('Вкажіть, скільки зараховано.');
   }
   if (op.type !== 'transfer' && f.categoryId.value) op.categoryId = f.categoryId.value;
-  if (save({ ...data, ops: [...data.ops, op] })) {
+  const old = data.ops.find(x => x.id === editingId);
+  // Решту полів (наприклад, номери банківських операцій) зберігаємо як були.
+  if (old) {
+    const { toWalletId, toAmount, categoryId, ...kept } = old;
+    Object.assign(op, { ...kept, ...op, id: old.id });
+  }
+  const ops = old ? data.ops.map(x => x.id === old.id ? op : x) : [...data.ops, op];
+  if (save({ ...data, ops })) {
     f.amount.value = f.toAmount.value = f.note.value = '';
     const message = `Збережено: ${money(amount, from.currency)}, ${from.name}`;
     if ($('newOp').parentElement.id !== 'dayOpSlot') return finishForm(opForm, message);
     // Показуємо день, на який записано операцію, навіть якщо дату змінили у формі.
-    sheetDay = op.date;
-    calMonth = op.date.slice(0, 7);
+    // У списку категорії лишаємося в ньому.
+    if (!sheetCategory) {
+      sheetDay = op.date;
+      calMonth = op.date.slice(0, 7);
+    }
     if (quickAdd) closeSheet(); else closeSheetForm();
     renderOps();
     toast(message);
