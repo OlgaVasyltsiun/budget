@@ -180,3 +180,6 @@ input, select, textarea, form.rename input, #walletSettings li select { font-siz
 .balanceBox > summary { font-weight: 700; border-bottom: 1px solid #8884; }
 .balanceBox > details.group, .balanceBox > ul { margin-left: .5rem; }
 #settings li.child.level2 { padding-left: 2.5rem; }
+#categoryLevels { display: grid; gap: .6rem; }
+#categoryLevels label.level1, #categoryLevels label.level2 { border-left: 3px solid #8886; padding-left: .6rem; margin-left: .2rem; }
+#categoryLevels label.level2 { margin-left: 1.2rem; }

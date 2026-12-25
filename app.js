@@ -205,6 +205,37 @@ function fillCategories() {
   const list = categoryTree(opForm.elements.type.value);
   select.replaceChildren(new Option('Без категорії', ''), ...list.map(c => new Option(categoryName(c), c.id)));
   if (list.some(c => c.id === old)) select.value = old;
+  renderCategoryPicker();
+}
+
+// Категорію вибирають по рівнях: наступний список з'являється, лише коли є з чого вибирати.
+// Обране зберігається у прихованому полі categoryId.
+function renderCategoryPicker() {
+  const field = opForm.elements.categoryId;
+  const type = opForm.elements.type.value;
+  const chain = [];
+  for (let c = category(field.value); c; c = category(c.parentId)) chain.unshift(c);
+  const rows = [];
+  for (let level = 0; level < CATEGORY_LEVELS; level++) {
+    const parent = chain[level - 1];
+    if (level && !parent) break;
+    const options = sortedCategories(type).filter(c => c.parentId === parent?.id);
+    if (level && !options.length) break;
+    const select = element('select');
+    select.name = 'level' + level;
+    select.append(new Option(level ? '— не уточнювати —' : 'Без категорії', parent ? parent.id : ''),
+      ...options.map(c => new Option(c.name, c.id)));
+    if (chain[level]) select.value = chain[level].id;
+    select.onchange = () => {
+      field.value = select.value;
+      renderCategoryPicker();
+      opForm.elements['level' + level].focus();
+    };
+    const label = element('label', 'level' + level, ['Категорія', 'Підкатегорія', 'Уточнення'][level]);
+    label.append(select);
+    rows.push(label);
+  }
+  $('categoryLevels').replaceChildren(...rows);
 }
 
 function fillParents() {

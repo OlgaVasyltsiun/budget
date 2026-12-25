@@ -33,7 +33,7 @@
 <form id="opForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
 <label><span id="fromLabel">Гаманець</span> <select name="walletId" required></select></label>
-<label class="category">Категорія <select name="categoryId"></select></label>
+<div class="category"><select name="categoryId" hidden></select><div id="categoryLevels"></div></div>
 <label>Сума <input name="amount" inputmode="decimal" required></label>
 <label class="transfer" hidden>Куди <select name="toWalletId"></select></label>
 <label class="exchange" hidden>Скільки зараховано <input name="toAmount" inputmode="decimal"></label>
@@ -183,7 +183,7 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 39</p>
+<p class="version">Версія 40</p>
 </div>
 </main>
 <p id="toast" role="status"></p>
