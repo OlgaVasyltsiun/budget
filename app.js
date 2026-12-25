@@ -1022,7 +1022,6 @@ filterForm.onsubmit = e => e.preventDefault();
 
 for (const button of document.querySelectorAll('nav button')) {
   button.onclick = () => {
-    $('fab').hidden = button.dataset.tab !== 'history';
     for (const other of document.querySelectorAll('nav button')) {
       other.setAttribute('aria-pressed', other === button);
       $(other.dataset.tab).hidden = other !== button;

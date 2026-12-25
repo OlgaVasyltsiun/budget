@@ -139,7 +139,7 @@
 <form id="walletForm">
 <label>Назва <input name="name" required maxlength="40"></label>
 <label>Валюта <select name="currency"><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
-<label>Початковий залишок <input name="initial" inputmode="decimal" value="0"></label>
+<label>Початковий залишок <input name="initial" inputmode="decimal"></label>
 <label>Група <select name="groupId"></select></label>
 <button>Додати</button>
 </form></details>
@@ -148,16 +148,6 @@
 <label>Нова група <input name="name" required maxlength="40"></label>
 <button>Додати групу</button>
 </form></details></section>
-
-<section class="card rates"><h2><span aria-hidden="true">💱</span> Курс валют</h2>
-<p id="rateInfo" role="status"></p>
-<button type="button" id="rateBtn">Оновити курс</button>
-<form id="rateForm">
-<label>USD, свій курс у гривнях <input name="USD" inputmode="decimal"></label>
-<label>EUR, свій курс у гривнях <input name="EUR" inputmode="decimal"></label>
-<label>PLN, свій курс у гривнях <input name="PLN" inputmode="decimal"></label>
-<button>Зберегти свій курс</button>
-</form></section>
 
 <section class="card cats"><h2><span aria-hidden="true">🏷️</span> Категорії</h2>
 <details><summary>Налаштувати категорії</summary>
@@ -172,12 +162,22 @@
 <h3>Доходи</h3><ul id="incomeCategories"></ul>
 </details></section>
 
+<section class="card rates"><h2><span aria-hidden="true">💱</span> Курс валют</h2>
+<p id="rateInfo" role="status"></p>
+<button type="button" id="rateBtn">Оновити курс</button>
+<form id="rateForm">
+<label>USD, свій курс у гривнях <input name="USD" inputmode="decimal"></label>
+<label>EUR, свій курс у гривнях <input name="EUR" inputmode="decimal"></label>
+<label>PLN, свій курс у гривнях <input name="PLN" inputmode="decimal"></label>
+<button>Зберегти свій курс</button>
+</form></section>
+
 <section class="card backup"><h2><span aria-hidden="true">💾</span> Резервна копія</h2>
 <p id="backupInfo"></p>
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 23</p>
+<p class="version">Версія 24</p>
 </div>
 </main>
 <button type="button" id="fab" aria-label="Додати операцію">±</button>
