@@ -155,3 +155,5 @@ li.moving.groupTitle span { font-weight: 600; }
 button.arrow { background: transparent; color: inherit; border: 1px solid #8886; min-width: 2.75rem; min-height: 2.75rem; padding: 0; }
 /* Місце внизу, щоб кнопка «±» не закривала останні рядки. */
 main { padding-bottom: 6rem; }
+/* Горизонтальний свайп гортає вкладки, а не сторінки браузера. */
+html, body { overscroll-behavior-x: none; }

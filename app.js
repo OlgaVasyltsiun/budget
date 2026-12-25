@@ -1182,3 +1182,41 @@ if ('serviceWorker' in navigator) {
   });
 }
 $('updateBtn').onclick = () => location.reload();
+
+// Свайп по екрану гортає вкладки: вліво — наступна, вправо — попередня.
+let swipeStart = null;
+
+// Свайп не заважає набору тексту, віконцю та блокам, які самі гортаються вбік.
+// Поле, в якому зараз набирають текст, теж не гортає: там рух пальцем пересуває курсор.
+const swipeBlocked = el => !!el.closest?.('dialog') || (el === document.activeElement && el.matches('input, textarea')) ||
+  (function scrollsSideways(node) {
+    if (!node || node === document.body || node === document.documentElement) return false;
+    if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
+    return scrollsSideways(node.parentElement);
+  })(el);
+
+document.addEventListener('touchstart', e => {
+  const touch = e.touches[0];
+  swipeStart = e.touches.length === 1 && !$('sheet').open && !swipeBlocked(e.target)
+    ? { x: touch.clientX, y: touch.clientY, time: e.timeStamp } : null;
+}, { passive: true });
+
+// Два пальці означають масштабування, а не свайп.
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) swipeStart = null; }, { passive: true });
+document.addEventListener('touchcancel', () => { swipeStart = null; }, { passive: true });
+
+document.addEventListener('touchend', e => {
+  if (!swipeStart) return;
+  const dx = e.changedTouches[0].clientX - swipeStart.x;
+  const dy = e.changedTouches[0].clientY - swipeStart.y;
+  const quick = e.timeStamp - swipeStart.time < 800;
+  swipeStart = null;
+  // Лише чіткий горизонтальний рух, щоб не спрацьовувати під час прокручування.
+  if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+  const tabs = [...document.querySelectorAll('nav [data-tab]')];
+  const current = tabs.findIndex(t => !$(t.dataset.tab).hidden);
+  const next = tabs[current + (dx < 0 ? 1 : -1)];
+  if (!next) return;
+  next.click();
+  window.scrollTo(0, 0);
+}, { passive: true });
