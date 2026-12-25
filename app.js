@@ -222,8 +222,16 @@ function renderCategoryPicker() {
 // Віконце з усім деревом категорій: рівні видно за відступами, вибір — одним натисканням.
 function openCategoryPicker() {
   const field = opForm.elements.categoryId;
+  openCategoryTree(opForm.elements.type.value, field.value, id => {
+    field.value = id;
+    renderCategoryPicker();
+  });
+}
+
+// Дерево категорій одного типу; onPick отримує вибрану (порожній рядок — без категорії).
+function openCategoryTree(type, current, onPick) {
   const items = [{ id: '', name: 'Без категорії', depth: 0 },
-    ...categoryTree(opForm.elements.type.value)
+    ...categoryTree(type)
       .map(c => ({ id: c.id, name: c.name, depth: categoryDepth(c), tone: categoryTone(c) }))];
   let selected;
   $('catTitle').textContent = 'Категорія';
@@ -234,14 +242,13 @@ function openCategoryPicker() {
     if (item.tone) li.classList.add(item.tone);
     const button = element('button', 'pick', item.name);
     button.type = 'button';
-    if (item.id === field.value) {
+    if (item.id === current) {
       button.setAttribute('aria-current', 'true');
       selected = button;
     }
     button.onclick = () => {
-      field.value = item.id;
-      renderCategoryPicker();
       $('catPicker').close();
+      onPick(item.id);
     };
     li.append(button);
     return li;

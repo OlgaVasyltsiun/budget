@@ -218,3 +218,18 @@ div.category { display: grid; gap: .2rem; }
 #catSearch[hidden] { display: none; }
 /* Віконце з пошуком стоїть угорі, щоб клавіатура айфона не закривала результати. */
 #catPicker.searching { height: 88vh; margin: env(safe-area-inset-top) auto auto; border-radius: 0 0 1rem 1rem; }
+.card.bank { --accent: #222; --tint: rgba(128, 128, 128, .12); }
+#bankBtn { width: 100%; margin-bottom: .6rem; background: transparent; color: inherit; border: 1px solid #8886; }
+#bankDialog { height: 92vh; max-height: 92vh; }
+#bankDialog .sheetHead { position: sticky; top: 0; background: Canvas; padding: .5rem 1rem; border-bottom: 1px solid #8884; z-index: 1; }
+#bankDialog h2 { margin: 0; }
+#bankClose { background: transparent; color: inherit; border: 0; min-width: 2.75rem; min-height: 2.75rem; }
+#bankStatus { padding: 0 1rem; }
+#bankStatus:empty { display: none; }
+#bankBody { padding: 0 1rem 2rem; }
+#bankBody select { width: 100%; }
+ul.review { padding: 0; margin: 0; }
+.review li { display: grid; gap: .3rem; padding: .6rem 0; }
+.review li small { opacity: .65; }
+.review b.expense { color: #c62f26; } .review b.income { color: #1668c7; }
+@media (prefers-color-scheme: dark) { .card.bank { --accent: #777; } }

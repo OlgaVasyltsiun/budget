@@ -254,3 +254,87 @@ function moveItem(list, id, step, isPeer) {
 function categoryIds(categories, id) {
   return [id, ...categories.filter(c => c.parentId === id).flatMap(c => categoryIds(categories, c.id))];
 }
+
+// ---- monobank: перетворення виписки на операції ----
+const MONO_CURRENCY = { 980: 'UAH', 840: 'USD', 978: 'EUR', 985: 'PLN', 826: 'GBP' };
+const MCC_TRANSFER = 4829;
+// За кодом продавця (MCC) шукаємо категорію з відповідним словом у назві.
+const MCC_WORDS = [
+  [[5411, 5422, 5441, 5451, 5462, 5499], ['продукт', 'супермаркет', 'їжа']],
+  [[5812, 5813, 5814], ['кафе', 'ресторан', 'їжа']],
+  [[5541, 5542], ['пальне', 'бензин', 'авто']],
+  [[5912, 5122], ['аптек', 'ліки', 'здоров']],
+  [[4121], ['таксі', 'транспорт']],
+  [[4111, 4112, 4131], ['транспорт', 'проїзд']],
+  [[4814, 4816], ['зв’язок', "зв'язок", 'мобіл', 'інтернет']],
+  [[4900], ['комунал']],
+  [[5621, 5631, 5651, 5661, 5691, 5699], ['одяг', 'взуття']]
+];
+
+const ruleKey = (type, note) => type + '|' + note.trim().toLowerCase();
+
+function guessCategory(categories, rules, type, note, mcc) {
+  const learned = rules[ruleKey(type, note)];
+  if (categories.some(c => c.id === learned && c.type === type)) return learned;
+  const words = (MCC_WORDS.find(([codes]) => codes.includes(mcc)) || [null, []])[1];
+  for (const word of type === 'expense' ? words : []) {
+    const found = categories.find(c => c.type === type && c.name.toLowerCase().includes(word));
+    if (found) return found.id;
+  }
+  return '';
+}
+
+function localDate(seconds) {
+  const d = new Date(seconds * 1000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+// items: [{ walletId, item }] з виписок прив'язаних рахунків. Повертає лише ще не записані операції.
+function monoCandidates(items, data) {
+  const bank = data.bank || {};
+  const known = new Set([...(bank.skipped || []), ...data.ops.flatMap(o => o.bankIds || [])]);
+  const seen = new Set();
+  const fresh = items.filter(({ item }) => {
+    if (known.has(item.id) || seen.has(item.id) || !item.amount) return false;
+    seen.add(item.id);
+    return true;
+  }).sort((a, b) => a.item.time - b.item.time);
+  const used = new Set();
+  const result = [];
+  for (const out of fresh) {
+    if (used.has(out.item.id)) continue;
+    const i = out.item;
+    // Переказ між своїми картками: списання з однієї і таке саме зарахування на іншу.
+    const pair = i.mcc === MCC_TRANSFER && fresh.find(({ walletId, item: j }) => !used.has(j.id) &&
+      walletId !== out.walletId && j.mcc === MCC_TRANSFER && Math.sign(j.amount) === -Math.sign(i.amount) &&
+      Math.abs(j.time - i.time) <= 60 &&
+      (j.amount === -i.amount && j.currency === out.currency ||
+        j.currency !== out.currency && Math.abs(j.operationAmount) === Math.abs(i.amount) &&
+        Math.abs(i.operationAmount) === Math.abs(j.amount)));
+    if (pair) {
+      const [from, to] = i.amount < 0 ? [out, pair] : [pair, out];
+      used.add(out.item.id).add(pair.item.id);
+      result.push({
+        bankIds: [from.item.id, to.item.id], type: 'transfer', date: localDate(from.item.time),
+        walletId: from.walletId, amount: Math.abs(from.item.amount), toWalletId: to.walletId,
+        toAmount: Math.abs(to.item.amount), note: from.item.description.slice(0, 100), hold: false
+      });
+      continue;
+    }
+    used.add(i.id);
+    const type = i.amount < 0 ? 'expense' : 'income';
+    const note = String(i.description || '').replace(/\s+/g, ' ').slice(0, 100);
+    result.push({
+      bankIds: [i.id], type, date: localDate(i.time), walletId: out.walletId, amount: Math.abs(i.amount),
+      note, hold: !!i.hold, categoryId: guessCategory(data.categories, bank.rules || {}, type, note, i.mcc)
+    });
+  }
+  // Схоже на записане вручну: той самий гаманець, тип, сума й день.
+  const manual = data.ops.filter(o => !o.bankIds);
+  for (const c of result) {
+    const index = manual.findIndex(o => o.type === c.type && o.walletId === c.walletId &&
+      o.amount === c.amount && o.date === c.date);
+    if (index >= 0) { c.duplicate = true; manual.splice(index, 1); }
+  }
+  return result.reverse();
+}
