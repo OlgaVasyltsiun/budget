@@ -1438,6 +1438,28 @@ for (const key of document.querySelectorAll('.mathKeys button')) {
   };
 }
 
+// Нагадування — щоденна подія в календарі телефона: застосунок сам за розкладом сповіщати не може.
+const REMIND_KEY = 'budget-remind';
+try { $('remindTime').value = localStorage.getItem(REMIND_KEY) || '21:00'; } catch { /* лишається типовий час */ }
+$('remindAdd').onclick = () => {
+  const time = $('remindTime').value;
+  if (!time) return showAlert('Виберіть час.');
+  localStorage.setItem(REMIND_KEY, time);
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  const start = today().replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+  // Однаковий UID: повторне додавання з іншим часом оновлює ту саму подію, а не створює другу.
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//budget//UK', 'BEGIN:VEVENT', 'UID:budget-daily-reminder',
+    'DTSTAMP:' + stamp, 'DTSTART:' + start, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:Внести витрати',
+    'URL:' + location.origin + location.pathname, 'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Внести витрати', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  a.download = 'budget-reminder.ics';
+  a.target = '_blank';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+
 $('exportBtn').onclick = async () => {
   // Якщо дані не читаються, віддаємо їх як є, щоб нічого не загубити.
   const text = locked ? localStorage.getItem(KEY) : JSON.stringify(data, null, 2);
