@@ -426,6 +426,13 @@ function balanceBlocks(prefix, walletIds, from, to) {
 }
 
 // Групи згорнуті; усередині кожної видно залишки її гаманців.
+// Залишок групи в гривнях. Без курсу показуємо суми окремо по валютах, щоб нічого не загубити.
+function groupTotal(wallets, bal) {
+  const uah = totalInUah(wallets, bal, currentRates());
+  if (uah === null) return sumByCurrency(wallets, bal).map(([c, v]) => money(v, c)).join(' · ');
+  return (wallets.some(w => w.currency !== 'UAH') ? '≈ ' : '') + money(uah, 'UAH');
+}
+
 function groupBlocks(prefix, wallets, bal) {
   return walletsByGroup(wallets, data.groups).map(group => {
     const key = prefix + ':' + group.id;
@@ -433,11 +440,7 @@ function groupBlocks(prefix, wallets, bal) {
     details.open = openLists.has(key);
     details.ontoggle = () => { if (details.open) openLists.add(key); else openLists.delete(key); };
     const summary = element('summary');
-    // Без курсу показуємо суми окремо по валютах, щоб нічого не загубити.
-    const uah = totalInUah(group.wallets, bal, currentRates());
-    const total = uah === null ? sumByCurrency(group.wallets, bal).map(([c, v]) => money(v, c)).join(' · ')
-      : (group.wallets.some(w => w.currency !== 'UAH') ? '≈ ' : '') + money(uah, 'UAH');
-    summary.append(element('span', '', group.name), element('b', '', total));
+    summary.append(element('span', '', group.name), element('b', '', groupTotal(group.wallets, bal)));
     const list = element('ul');
     list.append(...group.wallets.map(w => {
       const li = row(w.name, walletValue(w, bal.get(w.id)));
@@ -456,14 +459,14 @@ const groupOptions = () => data.groups.length ? sortedGroups().map(g => new Opti
 
 // Усі групи, і порожні теж, а всередині кожної її гаманці.
 // Гаманці групи в налаштуваннях заховані, доки не натиснути на її назву.
-function foldGroup(head, rows, groupId) {
+function foldGroup(head, rows, groupId, total) {
   const key = 'settings|' + groupId;
   const label = head.querySelector('span');
   const toggle = element('button', 'groupToggle');
   toggle.type = 'button';
   const name = element('span', '', label.textContent);
   const sign = element('small');
-  toggle.append(sign, name, element('small', '', `(${rows.length})`));
+  toggle.append(sign, name, element('small', '', `(${rows.length})`), element('b', '', total));
   const sync = () => {
     const open = openLists.has(key);
     sign.textContent = open ? '▾' : '▸';
@@ -488,7 +491,7 @@ function renderWalletSettings(bal) {
         return li;
       });
       list.append(head, ...rows);
-      foldGroup(head, rows, g.id);
+      foldGroup(head, rows, g.id, groupTotal(wallets, bal));
       return list;
     }
     const title = row('📂 ' + g.name, '', () => {
@@ -530,7 +533,7 @@ function renderWalletSettings(bal) {
       return li;
     });
     list.append(title, ...rows);
-    foldGroup(title, rows, g.id);
+    foldGroup(title, rows, g.id, groupTotal(wallets, bal));
     return list;
   }));
 }
