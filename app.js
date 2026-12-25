@@ -433,7 +433,14 @@ function balanceBlocks(prefix, walletIds, from, to) {
       list.append(...wallets.map(w => row(w.name, walletValue(w, bal.get(w.id)))));
       blocks = [list];
     }
-    return blocks.length ? [element('h3', '', title), ...blocks] : [];
+    if (!blocks.length) return [];
+    // Увесь перелік груп захований під заголовком, доки на нього не натиснути.
+    const key = 'balance|' + prefix + side;
+    const box = element('details', 'balanceBox');
+    box.open = openLists.has(key);
+    box.ontoggle = () => { if (box.open) openLists.add(key); else openLists.delete(key); };
+    box.append(element('summary', '', title), ...blocks);
+    return [box];
   });
 }
 

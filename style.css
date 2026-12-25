@@ -177,3 +177,5 @@ input, select, textarea, form.rename input, #walletSettings li select { font-siz
 #totalsBox { margin-top: 1.5rem; font-size: 1.1rem; }
 #totalsBox summary span { font-weight: 700; }
 #totalsBox ul { font-size: 1rem; }
+.balanceBox > summary { font-weight: 700; border-bottom: 1px solid #8884; }
+.balanceBox > details.group, .balanceBox > ul { margin-left: .5rem; }
