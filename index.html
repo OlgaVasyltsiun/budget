@@ -34,7 +34,8 @@
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
 <label><span id="fromLabel">Гаманець</span> <select name="walletId" required></select></label>
 <div class="category"><select name="categoryId" hidden></select><span>Категорія</span><button type="button" id="categoryBtn" class="pickBtn" aria-haspopup="dialog"></button></div>
-<label>Сума <input name="amount" inputmode="decimal" required></label>
+<div class="sum"><label>Сума <input name="amount" inputmode="decimal" required autocomplete="off"></label>
+<div class="mathKeys" role="group" aria-label="Дії з сумою"><button type="button">+</button><button type="button">−</button><button type="button">×</button><button type="button">÷</button><output id="sumResult"></output></div></div>
 <label class="transfer" hidden>Куди <select name="toWalletId"></select></label>
 <label class="exchange" hidden>Скільки зараховано <input name="toAmount" inputmode="decimal"></label>
 <label>Дата <input type="date" name="date" required></label>
@@ -206,7 +207,7 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 49</p>
+<p class="version">Версія 50</p>
 </div>
 </main>
 <dialog id="catPicker" aria-labelledby="catTitle">

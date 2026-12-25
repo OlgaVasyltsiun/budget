@@ -12,6 +12,23 @@ function parseAmount(text) {
   return Math.round(Number(s) * 100);
 }
 
+// Сума або простий вираз на кшталт «500-320,50+2*15»: множення й ділення виконуються першими.
+function parseExpression(text) {
+  const s = String(text).replace(/\s/g, '').replace(/,/g, '.').replace(/[−–—]/g, '-')
+    .replace(/[×хx]/g, '*').replace(/÷/g, '/');
+  if (!/^\d+(\.\d+)?([-+*/]\d+(\.\d+)?)*$/.test(s)) return null;
+  const value = s.match(/[-+]?[^-+]+/g).reduce((sum, term) => {
+    const sign = term[0] === '-' ? -1 : 1;
+    const [first, ...rest] = term.replace(/^[-+]/, '').split(/([*/])/);
+    let product = Number(first);
+    for (let i = 0; i < rest.length; i += 2)
+      product = rest[i] === '*' ? product * Number(rest[i + 1]) : product / Number(rest[i + 1]);
+    return sum + sign * product;
+  }, 0);
+  const minor = Math.round(value * 100);
+  return Number.isFinite(minor) && Math.abs(minor) < 1e14 ? minor : null;
+}
+
 function balances(data) {
   const result = new Map(data.wallets.map(w => [w.id, w.initial]));
   for (const op of data.ops) {

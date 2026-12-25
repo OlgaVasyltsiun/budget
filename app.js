@@ -512,6 +512,7 @@ function editOp(id) {
   f.categoryId.value = o.categoryId || '';
   renderCategoryPicker();
   f.amount.value = input(o.amount);
+  showSum();
   f.toAmount.value = input(o.toAmount);
   f.note.value = o.note || '';
   $('newOpTitle').textContent = 'Редагування';
@@ -1381,14 +1382,14 @@ opForm.onsubmit = e => {
   const f = opForm.elements;
   const from = wallet(f.walletId.value);
   if (!from) return showAlert('Спочатку додайте гаманець.');
-  const amount = parseAmount(f.amount.value);
-  if (!(amount > 0)) return showAlert('Сума має бути більшою за нуль (не більше двох знаків після коми).');
+  const amount = parseExpression(f.amount.value);
+  if (!(amount > 0)) return showAlert('Перевірте суму: потрібне число або вираз з результатом, більшим за нуль.');
   const op = { id: newId(), type: f.type.value, date: f.date.value, walletId: from.id, amount, note: f.note.value.trim() };
   if (op.type === 'transfer') {
     const to = wallet(f.toWalletId.value);
     if (!to || to.id === from.id) return showAlert('Для переказу потрібні два різні гаманці.');
     op.toWalletId = to.id;
-    op.toAmount = to.currency === from.currency ? amount : parseAmount(f.toAmount.value);
+    op.toAmount = to.currency === from.currency ? amount : parseExpression(f.toAmount.value);
     if (!(op.toAmount > 0)) return showAlert('Вкажіть, скільки зараховано.');
   }
   if (op.type !== 'transfer' && f.categoryId.value) op.categoryId = f.categoryId.value;
@@ -1401,6 +1402,7 @@ opForm.onsubmit = e => {
   const ops = old ? data.ops.map(x => x.id === old.id ? op : x) : [...data.ops, op];
   if (save({ ...data, ops })) {
     f.amount.value = f.toAmount.value = f.note.value = '';
+    showSum();
     const message = `Збережено: ${money(amount, from.currency)}, ${from.name}`;
     if ($('newOp').parentElement.id !== 'dayOpSlot') return finishForm(opForm, message);
     // Показуємо день, на який записано операцію, навіть якщо дату змінили у формі.
@@ -1415,6 +1417,26 @@ opForm.onsubmit = e => {
   }
 };
 opForm.onchange = syncForm;
+
+// Під полем суми показуємо результат виразу ще до збереження.
+function showSum() {
+  const text = opForm.elements.amount.value.trim();
+  const value = /\d\s*[-+*/×÷−]/.test(text) ? parseExpression(text) : null;
+  $('sumResult').textContent = value === null ? ''
+    : '= ' + new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value / 100);
+}
+opForm.elements.amount.oninput = showSum;
+opForm.addEventListener('reset', () => { $('sumResult').textContent = ''; });
+for (const key of document.querySelectorAll('.mathKeys button')) {
+  // Клавіатура не має ховатися, коли натискають на знак.
+  key.onpointerdown = e => e.preventDefault();
+  key.onclick = () => {
+    const input = opForm.elements.amount;
+    input.focus();
+    input.setRangeText(key.textContent, input.selectionStart, input.selectionEnd, 'end');
+    showSum();
+  };
+}
 
 $('exportBtn').onclick = async () => {
   // Якщо дані не читаються, віддаємо їх як є, щоб нічого не загубити.
