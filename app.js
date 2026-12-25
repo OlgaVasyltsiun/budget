@@ -510,6 +510,7 @@ function renderWalletSettings(bal) {
           save({ ...data, wallets: data.wallets.filter(x => x.id !== w.id) });
       });
       li.classList.add('child');
+      li.dataset.wallet = w.id;
       // Список груп з'являється лише після натискання на значок перенесення.
       if (data.groups.length > 1) {
         const move = element('button', 'del', '📁');
@@ -675,6 +676,16 @@ function toast(text) {
   $('toast').textContent = text;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 3000);
+}
+
+// Прокручуємо список гаманців до щойно доданого й ненадовго його підсвічуємо.
+function showWallet(id) {
+  $('walletSettings').closest('details').open = true;
+  const li = document.querySelector(`#walletSettings [data-wallet="${CSS.escape(id)}"]`);
+  if (!li) return;
+  li.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  li.classList.add('added');
+  setTimeout(() => li.classList.remove('added'), 2500);
 }
 
 // Після додавання форма закривається.
@@ -1120,9 +1131,13 @@ walletForm.onsubmit = e => {
   const initial = parseAmount(f.initial.value || '0');
   if (!name || initial === null) return showAlert('Перевірте назву й залишок.');
   const item = withGroup({ id: newId(), name, currency: f.currency.value, initial }, f.groupId.value);
+  // Звичайний список, а не режим порядку, і група нового гаманця розгорнута.
+  reordering.wallets = false;
+  openLists.add('settings|' + item.groupId);
   if (save({ ...data, wallets: [...data.wallets, item] })) {
     walletForm.reset();
     finishForm(walletForm, `Гаманець «${name}» додано`);
+    showWallet(item.id);
   }
 };
 
