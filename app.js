@@ -19,6 +19,8 @@ const groupForm = $('groupForm');
 let view = 'calendar';
 let calMonth = '';
 let sheetDay = ''; // день, відкритий у віконці
+let quickAdd = false; // віконце відкрито кнопкою «±» лише заради нової операції
+let toastTimer;
 let sheetCategory = null; // або категорія, операції якої там показано
 let currency = 'UAH'; // валюта сум на вкладці «Операції»
 const openMonths = new Set();
@@ -644,13 +646,26 @@ function renderMonths() {
 }
 
 // Форма операції одна: на час роботи з віконцем вона переїжджає в нього.
+// Коротке повідомлення, що запис додано: сама форма на той час уже закрита.
+function toast(text) {
+  $('toast').textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 3000);
+}
+
+// Після додавання форма закривається.
+function finishForm(form, message) {
+  form.closest('details').open = false;
+  document.activeElement?.blur();
+  toast(message);
+}
+
 function showSheetForm(date) {
   opForm.reset();
   opForm.elements.date.value = date;
   fill(opForm.elements.walletId);
   fill(opForm.elements.toWalletId);
   syncForm();
-  $('saved').textContent = '';
   $('newOpTitle').textContent = 'Нова операція';
   $('cancelDayOp').hidden = false;
   $('dayOpSlot').append($('newOp'));
@@ -718,6 +733,7 @@ function openCategory(query) {
 }
 
 function closeSheet() {
+  quickAdd = false;
   closeSheetForm();
   sheetDay = '';
   sheetCategory = null;
@@ -1010,10 +1026,14 @@ $('filterBtn').onclick = () => {
   filterForm.hidden = !filterForm.hidden;
   $('filterBtn').setAttribute('aria-expanded', !filterForm.hidden);
 };
-$('fab').onclick = () => { openSheet(today()); showSheetForm(today()); };
+$('fab').onclick = () => { openSheet(today()); showSheetForm(today()); quickAdd = true; };
 $('sheetAdd').onclick = () => showSheetForm(sheetDay);
 $('sheetClose').onclick = closeSheet;
-$('cancelDayOp').onclick = () => { closeSheetForm(); renderSheet(); };
+$('cancelDayOp').onclick = () => {
+  if (quickAdd) return closeSheet();
+  closeSheetForm();
+  renderSheet();
+};
 $('sheet').onclose = () => { if (sheetDay || sheetCategory) closeSheet(); };
 $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
 
@@ -1062,7 +1082,10 @@ groupForm.onsubmit = e => {
   const name = groupForm.elements.name.value.trim();
   if (!name) return showAlert('Вкажіть назву групи.');
   if (data.groups.some(g => g.name.toLowerCase() === name.toLowerCase())) return showAlert('Така група вже є.');
-  if (save({ ...data, groups: [...data.groups, { id: newId(), name }] })) groupForm.reset();
+  if (save({ ...data, groups: [...data.groups, { id: newId(), name }] })) {
+    groupForm.reset();
+    finishForm(groupForm, `Групу «${name}» додано`);
+  }
 };
 
 walletForm.onsubmit = e => {
@@ -1073,7 +1096,10 @@ walletForm.onsubmit = e => {
   const initial = parseAmount(f.initial.value || '0');
   if (!name || initial === null) return showAlert('Перевірте назву й залишок.');
   const item = withGroup({ id: newId(), name, currency: f.currency.value, initial }, f.groupId.value);
-  if (save({ ...data, wallets: [...data.wallets, item] })) walletForm.reset();
+  if (save({ ...data, wallets: [...data.wallets, item] })) {
+    walletForm.reset();
+    finishForm(walletForm, `Гаманець «${name}» додано`);
+  }
 };
 
 categoryForm.elements.type.onchange = fillParents;
@@ -1089,7 +1115,10 @@ categoryForm.onsubmit = e => {
     return showAlert('Така категорія вже є.');
   const item = { id: newId(), name, type };
   if (f.parentId.value) item.parentId = f.parentId.value;
-  if (save({ ...data, categories: [...data.categories, item] })) f.name.value = '';
+  if (save({ ...data, categories: [...data.categories, item] })) {
+    f.name.value = '';
+    finishForm(categoryForm, `Категорію «${name}» додано`);
+  }
 };
 
 opForm.onsubmit = e => {
@@ -1111,18 +1140,17 @@ opForm.onsubmit = e => {
   if (op.type !== 'transfer' && f.categoryId.value) op.categoryId = f.categoryId.value;
   if (save({ ...data, ops: [...data.ops, op] })) {
     f.amount.value = f.toAmount.value = f.note.value = '';
-    $('saved').textContent = `Збережено: ${money(amount, from.currency)}, ${from.name}`;
-    if ($('newOp').parentElement.id === 'dayOpSlot') {
-      // Показуємо день, на який записано операцію, навіть якщо дату змінили у формі.
-      sheetDay = op.date;
-      calMonth = op.date.slice(0, 7);
-      closeSheetForm();
-      renderOps();
-    }
+    const message = `Збережено: ${money(amount, from.currency)}, ${from.name}`;
+    if ($('newOp').parentElement.id !== 'dayOpSlot') return finishForm(opForm, message);
+    // Показуємо день, на який записано операцію, навіть якщо дату змінили у формі.
+    sheetDay = op.date;
+    calMonth = op.date.slice(0, 7);
+    if (quickAdd) closeSheet(); else closeSheetForm();
+    renderOps();
+    toast(message);
   }
 };
 opForm.onchange = syncForm;
-opForm.oninput = () => { $('saved').textContent = ''; };
 
 $('exportBtn').onclick = async () => {
   // Якщо дані не читаються, віддаємо їх як є, щоб нічого не загубити.

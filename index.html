@@ -30,6 +30,7 @@
 <section><h2>Гаманці</h2><ul id="wallets"></ul><div id="walletGroups"></div>
 <p id="noWallets" hidden>Додайте перший гаманець у вкладці «Налаштування».</p></section>
 
+<details class="add" id="homeOpBox"><summary>➕ Нова операція</summary>
 <div id="homeOpSlot"><section id="newOp"><h2 id="newOpTitle">Нова операція</h2>
 <form id="opForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
@@ -41,9 +42,9 @@
 <label>Дата <input type="date" name="date" required></label>
 <label>Нотатка <input name="note" maxlength="100"></label>
 <button>Зберегти</button>
-<p id="saved" role="status"></p>
 <button type="button" id="cancelDayOp" class="secondary" hidden>Скасувати</button>
 </form></section></div>
+</details>
 
 </div>
 
@@ -153,15 +154,17 @@
 
 <section class="card cats"><h2><span aria-hidden="true">🏷️</span> Категорії</h2>
 <details><summary>Налаштувати категорії</summary>
+<button type="button" class="reorder" data-reorder="categories">⇅ Змінити порядок</button>
+<h3>Витрати</h3><ul id="expenseCategories"></ul>
+<h3>Доходи</h3><ul id="incomeCategories"></ul>
+</details>
+<details class="add"><summary>➕ Додати категорію</summary>
 <form id="categoryForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option></select></label>
 <label>Назва <input name="name" required maxlength="40"></label>
 <label>Всередині категорії <select name="parentId"></select></label>
 <button>Додати категорію</button>
 </form>
-<button type="button" class="reorder" data-reorder="categories">⇅ Змінити порядок</button>
-<h3>Витрати</h3><ul id="expenseCategories"></ul>
-<h3>Доходи</h3><ul id="incomeCategories"></ul>
 </details></section>
 
 <section class="card rates"><h2><span aria-hidden="true">💱</span> Курс валют</h2>
@@ -179,9 +182,10 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 26</p>
+<p class="version">Версія 27</p>
 </div>
 </main>
+<p id="toast" role="status"></p>
 <button type="button" id="fab" aria-label="Додати операцію">±</button>
 <dialog id="sheet">
 <div class="sheetBody">

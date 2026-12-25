@@ -157,3 +157,7 @@ button.arrow { background: transparent; color: inherit; border: 1px solid #8886;
 main { padding-bottom: 6rem; }
 /* Горизонтальний свайп гортає вкладки, а не сторінки браузера. */
 html, body { overscroll-behavior-x: none; }
+#homeOpBox { --accent: #1f6f5c; }
+#homeOpSlot h2 { display: none; }
+#toast { position: fixed; left: 1rem; right: 5.8rem; bottom: calc(1.6rem + env(safe-area-inset-bottom)); margin: 0; padding: .7rem 1rem; border-radius: .6rem; background: CanvasText; color: Canvas; font-size: .9rem; z-index: 2; pointer-events: none; }
+#toast:empty { visibility: hidden; }
