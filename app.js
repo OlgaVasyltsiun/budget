@@ -208,34 +208,36 @@ function fillCategories() {
   renderCategoryPicker();
 }
 
-// Категорію вибирають по рівнях: наступний список з'являється, лише коли є з чого вибирати.
-// Обране зберігається у прихованому полі categoryId.
+// Обране зберігається у прихованому полі categoryId, а на кнопці видно весь шлях.
 function renderCategoryPicker() {
+  const c = category(opForm.elements.categoryId.value);
+  $('categoryBtn').textContent = c ? categoryName(c) : 'Без категорії';
+}
+
+// Віконце з усім деревом категорій: рівні видно за відступами, вибір — одним натисканням.
+function openCategoryPicker() {
   const field = opForm.elements.categoryId;
-  const type = opForm.elements.type.value;
-  const chain = [];
-  for (let c = category(field.value); c; c = category(c.parentId)) chain.unshift(c);
-  const rows = [];
-  for (let level = 0; level < CATEGORY_LEVELS; level++) {
-    const parent = chain[level - 1];
-    if (level && !parent) break;
-    const options = sortedCategories(type).filter(c => c.parentId === parent?.id);
-    if (level && !options.length) break;
-    const select = element('select');
-    select.name = 'level' + level;
-    select.append(new Option(level ? '— не уточнювати —' : 'Без категорії', parent ? parent.id : ''),
-      ...options.map(c => new Option(c.name, c.id)));
-    if (chain[level]) select.value = chain[level].id;
-    select.onchange = () => {
-      field.value = select.value;
+  const items = [{ id: '', name: 'Без категорії', depth: 0 },
+    ...categoryTree(opForm.elements.type.value).map(c => ({ id: c.id, name: c.name, depth: categoryDepth(c) }))];
+  let selected;
+  $('catList').replaceChildren(...items.map(item => {
+    const li = element('li', 'level' + item.depth);
+    const button = element('button', 'pick', item.name);
+    button.type = 'button';
+    if (item.id === field.value) {
+      button.setAttribute('aria-current', 'true');
+      selected = button;
+    }
+    button.onclick = () => {
+      field.value = item.id;
       renderCategoryPicker();
-      opForm.elements['level' + level].focus();
+      $('catPicker').close();
     };
-    const label = element('label', 'level' + level, ['Категорія', 'Підкатегорія', 'Уточнення'][level]);
-    label.append(select);
-    rows.push(label);
-  }
-  $('categoryLevels').replaceChildren(...rows);
+    li.append(button);
+    return li;
+  }));
+  $('catPicker').showModal();
+  selected?.scrollIntoView({ block: 'nearest' });
 }
 
 function fillParents() {
@@ -1084,6 +1086,8 @@ function renderBars(ops, query) {
 
 chartForm.onchange = renderCharts;
 chartForm.onsubmit = e => e.preventDefault();
+$('categoryBtn').onclick = openCategoryPicker;
+$('catClose').onclick = () => $('catPicker').close();
 for (const button of document.querySelectorAll('[data-reorder]'))
   button.onclick = () => { reordering[button.dataset.reorder] = !reordering[button.dataset.reorder]; showAlert(''); render(); };
 for (const button of document.querySelectorAll('[data-mode]'))

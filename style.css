@@ -180,6 +180,19 @@ input, select, textarea, form.rename input, #walletSettings li select { font-siz
 .balanceBox > summary { font-weight: 700; border-bottom: 1px solid #8884; }
 .balanceBox > details.group, .balanceBox > ul { margin-left: .5rem; }
 #settings li.child.level2 { padding-left: 2.5rem; }
-#categoryLevels { display: grid; gap: .6rem; }
-#categoryLevels label.level1, #categoryLevels label.level2 { border-left: 3px solid #8886; padding-left: .6rem; margin-left: .2rem; }
-#categoryLevels label.level2 { margin-left: 1.2rem; }
+div.category { display: grid; gap: .2rem; }
+#categoryBtn { display: flex; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; background: transparent; color: CanvasText; border: 1px solid #8886; }
+#categoryBtn::after { content: '▾'; }
+#catPicker { max-height: 88vh; }
+#catPicker .sheetHead { position: sticky; top: 0; background: Canvas; padding: .5rem 1rem; border-bottom: 1px solid #8884; }
+#catPicker h2 { margin: 0; }
+#catClose { background: transparent; color: inherit; border: 0; min-width: 2.75rem; min-height: 2.75rem; }
+#catList { list-style: none; margin: 0; padding: 0 1rem 2rem; }
+#catList li { display: block; padding: 0; border-bottom: 1px solid #8883; }
+#catList li.level1 { margin-left: 1rem; border-left: 3px solid #8886; }
+#catList li.level2 { margin-left: 2.25rem; border-left: 3px solid #8884; }
+#catList button.pick { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 2.75rem; padding: .4rem .6rem; text-align: left; background: transparent; color: CanvasText; border: 0; border-radius: 0; }
+#catList li.level0 button.pick { font-weight: 700; }
+#catList li.level2 button.pick { font-size: .92rem; }
+#catList button.pick[aria-current] { background: rgba(31, 111, 92, .18); }
+#catList button.pick[aria-current]::after { content: '✓'; }

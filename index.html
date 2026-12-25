@@ -33,7 +33,7 @@
 <form id="opForm">
 <label>Тип <select name="type"><option value="expense">Витрата</option><option value="income">Дохід</option><option value="transfer">Переказ</option></select></label>
 <label><span id="fromLabel">Гаманець</span> <select name="walletId" required></select></label>
-<div class="category"><select name="categoryId" hidden></select><div id="categoryLevels"></div></div>
+<div class="category"><select name="categoryId" hidden></select><span>Категорія</span><button type="button" id="categoryBtn" aria-haspopup="dialog"></button></div>
 <label>Сума <input name="amount" inputmode="decimal" required></label>
 <label class="transfer" hidden>Куди <select name="toWalletId"></select></label>
 <label class="exchange" hidden>Скільки зараховано <input name="toAmount" inputmode="decimal"></label>
@@ -183,9 +183,13 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 40</p>
+<p class="version">Версія 41</p>
 </div>
 </main>
+<dialog id="catPicker" aria-labelledby="catTitle">
+<div class="sheetHead"><h2 id="catTitle">Категорія</h2><button type="button" id="catClose" aria-label="Закрити">✕</button></div>
+<ul id="catList"></ul>
+</dialog>
 <p id="toast" role="status"></p>
 <button type="button" id="fab" aria-label="Додати операцію">±</button>
 <dialog id="sheet">
