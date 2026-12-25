@@ -81,11 +81,18 @@
 </div>
 
 <div id="charts" hidden>
+<div class="chips" role="group" aria-label="Вид графіків">
+<button type="button" data-mode="overview" aria-pressed="true">Огляд</button>
+<button type="button" data-mode="compare" aria-pressed="false">Порівняння</button>
+</div>
 <form id="chartForm">
-<label>Період <select name="period"><option value="month">Місяць</option><option value="year">Рік</option><option value="all">Увесь час</option><option value="custom">Свої дати</option></select></label>
+<label class="chartPeriod">Період <select name="period"><option value="month">Місяць</option><option value="year">Рік</option><option value="all">Увесь час</option><option value="custom">Свої дати</option></select></label>
 <label>Гаманець <select name="walletId"></select></label>
 <label class="range" hidden>З <input type="date" name="from"></label>
 <label class="range" hidden>По <input type="date" name="to"></label>
+<label class="compareOnly" hidden>Що порівняти <select name="preset"><option value="month">Цей місяць і минулий</option><option value="week">Цей тиждень і минулий</option><option value="custom">Два довільні періоди</option></select></label>
+<fieldset class="compareRange" hidden><legend>Перший період</legend><label>З <input type="date" name="aFrom"></label><label>По <input type="date" name="aTo"></label></fieldset>
+<fieldset class="compareRange" hidden><legend>Другий період</legend><label>З <input type="date" name="bFrom"></label><label>По <input type="date" name="bTo"></label></fieldset>
 </form>
 <div class="periodNav" id="chartNav">
 <button type="button" id="chartPrev" aria-label="Попередній період">‹</button>
@@ -94,6 +101,7 @@
 </div>
 <div id="chartCurrencies" class="chips" role="group" aria-label="Валюта"></div>
 
+<div id="overview">
 <h3>Доходи і витрати</h3>
 <p class="legend"><span class="key income"></span> Доходи <span class="key expense"></span> Витрати</p>
 <p id="chartMax"></p>
@@ -108,6 +116,19 @@
 <ul id="bars"></ul>
 
 <details id="chartOpsBox"><summary id="chartOpsTitle"></summary><ul id="chartOps"></ul></details>
+</div>
+<div id="compare" hidden>
+<p id="compareInfo"></p>
+<div id="compareTotals"></div>
+<h3>За категоріями</h3>
+<div class="chips" role="group" aria-label="Що порівняти за категоріями">
+<button type="button" data-kind="expense" aria-pressed="true">Витрати</button>
+<button type="button" data-kind="income" aria-pressed="false">Доходи</button>
+</div>
+<ul id="compareCategories"></ul>
+<details><summary id="opsATitle"></summary><ul id="opsA"></ul></details>
+<details><summary id="opsBTitle"></summary><ul id="opsB"></ul></details>
+</div>
 </div>
 
 <div id="settings" hidden>
@@ -154,7 +175,7 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 21</p>
+<p class="version">Версія 22</p>
 </div>
 </main>
 <button type="button" id="fab" aria-label="Додати операцію">±</button>

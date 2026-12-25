@@ -214,3 +214,15 @@ function chartBuckets(from, to) {
   }
   return result;
 }
+
+// Поточний і попередній тиждень (з понеділка) або місяць.
+function comparePeriods(preset, today) {
+  const [y, m, d] = today.split('-').map(Number);
+  const day = (year, month, date) => new Date(Date.UTC(year, month, date)).toISOString().slice(0, 10);
+  if (preset === 'week') {
+    const monday = d - (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+    return [{ from: day(y, m - 1, monday), to: day(y, m - 1, monday + 6) },
+      { from: day(y, m - 1, monday - 7), to: day(y, m - 1, monday - 1) }];
+  }
+  return [{ from: day(y, m - 1, 1), to: day(y, m, 0) }, { from: day(y, m - 2, 1), to: day(y, m - 1, 0) }];
+}

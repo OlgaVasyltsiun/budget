@@ -13,6 +13,7 @@ const chartForm = $('chartForm');
 let chartMonth = '';
 let chartCurrency = 'UAH';
 let chartKind = 'expense';
+let chartMode = 'overview';
 let applyChartGroup = true;
 const groupForm = $('groupForm');
 let view = 'calendar';
@@ -740,6 +741,22 @@ function renderCharts() {
   applyChartGroup = false;
   const walletIds = selectedWallets(select.value);
 
+  for (const button of document.querySelectorAll('[data-mode]'))
+    button.setAttribute('aria-pressed', button.dataset.mode === chartMode);
+  for (const button of document.querySelectorAll('[data-kind]'))
+    button.setAttribute('aria-pressed', button.dataset.kind === chartKind);
+  const comparing = chartMode === 'compare';
+  $('overview').hidden = comparing;
+  $('compare').hidden = !comparing;
+  chartForm.querySelector('.chartPeriod').hidden = comparing;
+  chartForm.querySelector('.compareOnly').hidden = !comparing;
+  for (const el of chartForm.querySelectorAll('.compareRange')) el.hidden = !comparing || f.preset.value !== 'custom';
+  if (comparing) {
+    for (const el of chartForm.querySelectorAll('.range')) el.hidden = true;
+    $('chartNav').hidden = true;
+    return renderCompare(walletIds);
+  }
+
   const period = f.period.value;
   for (const el of chartForm.querySelectorAll('.range')) el.hidden = period !== 'custom';
   $('chartNav').hidden = period !== 'month' && period !== 'year';
@@ -749,16 +766,7 @@ function renderCharts() {
     : periodRange(period, chartMonth + '-01', f.from.value, f.to.value);
   const ops = filterOps(data.ops, { walletIds, ...range });
 
-  const currencies = [...new Set(ops.filter(o => o.type !== 'transfer').map(o => currencyOf(o.walletId)))]
-    .sort((a, b) => (b === 'UAH') - (a === 'UAH'));
-  if (!currencies.includes(chartCurrency)) chartCurrency = currencies[0] || 'UAH';
-  $('chartCurrencies').replaceChildren(...(currencies.length < 2 ? [] : currencies.map(c => {
-    const button = element('button', '', c);
-    button.type = 'button';
-    button.setAttribute('aria-pressed', c === chartCurrency);
-    button.onclick = () => { chartCurrency = c; renderCharts(); };
-    return button;
-  })));
+  renderChartCurrencies(ops);
   const inCurrency = ops.filter(o => currencyOf(o.walletId) === chartCurrency);
 
   // Межі стовпчиків: для «Увесь час» і порожніх дат беремо перший та останній запис.
@@ -770,11 +778,105 @@ function renderCharts() {
   renderBars(inCurrency, { ...range, walletIds });
 
   $('chartOpsTitle').textContent = `Список операцій (${ops.length})`;
-  $('chartOps').replaceChildren(...newestFirst(ops).map(o => {
-    const li = opRow(o);
-    li.firstChild.textContent = `${shortDate(o.date)} · ${li.firstChild.textContent}`;
+  $('chartOps').replaceChildren(...datedRows(ops));
+}
+
+const datedRows = ops => newestFirst(ops).map(o => {
+  const li = opRow(o);
+  li.firstChild.textContent = `${shortDate(o.date)} · ${li.firstChild.textContent}`;
+  return li;
+});
+
+function renderChartCurrencies(ops) {
+  const currencies = [...new Set(ops.filter(o => o.type !== 'transfer').map(o => currencyOf(o.walletId)))]
+    .sort((a, b) => (b === 'UAH') - (a === 'UAH'));
+  if (!currencies.includes(chartCurrency)) chartCurrency = currencies[0] || 'UAH';
+  $('chartCurrencies').replaceChildren(...(currencies.length < 2 ? [] : currencies.map(c => {
+    const button = element('button', '', c);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', c === chartCurrency);
+    button.onclick = () => { chartCurrency = c; renderCharts(); };
+    return button;
+  })));
+}
+
+// Різниця між першим і другим періодом; відсоток рахується від другого.
+function changeText(a, b) {
+  if (a === b) return 'без змін';
+  const percent = b > 0 ? ` (${Math.round(Math.abs(a - b) / b * 100)}%)` : '';
+  return `${a > b ? '▲ більше на' : '▼ менше на'} ${money(Math.abs(a - b), chartCurrency)}${percent}`;
+}
+
+// Дві смуги одна під одною: перший період яскравий, другий блідий.
+function comparePair(title, a, b, type, max, names) {
+  const block = element('div', 'pair');
+  const head = element('div', 'barHead');
+  head.append(element('span', '', title), element('small', '', changeText(a, b)));
+  block.append(head);
+  [a, b].forEach((value, index) => {
+    const line = element('div', 'pairLine');
+    const track = element('span', 'track');
+    const bar = element('i', index ? type + ' previous' : type);
+    bar.style.width = max && value > 0 ? `${Math.max(1, value / max * 100)}%` : '0';
+    track.append(bar);
+    line.append(element('small', '', names[index]), track, element('b', '', money(value, chartCurrency)));
+    block.append(line);
+  });
+  return block;
+}
+
+function renderCompare(walletIds) {
+  const f = chartForm.elements;
+  const preset = f.preset.value;
+  const periods = preset === 'custom'
+    ? [{ from: f.aFrom.value, to: f.aTo.value }, { from: f.bFrom.value, to: f.bTo.value }]
+    : comparePeriods(preset, today());
+  const ready = periods.every(p => p.from && p.to && p.from <= p.to);
+  const names = preset === 'custom' ? ['Перший', 'Другий'] : ['Зараз', 'Минулий'];
+  const lists = periods.map(p => ready ? filterOps(data.ops, { walletIds, ...p }) : []);
+  renderChartCurrencies(lists.flat());
+
+  const dates = p => `${shortDate(p.from)} – ${shortDate(p.to)}`;
+  $('compareInfo').textContent = !ready ? 'Вкажіть обидві дати кожного періоду: початок не пізніше кінця.'
+    : `${names[0]}: ${dates(periods[0])}. ${names[1]}: ${dates(periods[1])}.` +
+      (preset !== 'custom' && periods[0].to > today() ? ' Поточний період ще триває.' : '');
+
+  const inCurrency = lists.map(ops => ops.filter(o => currencyOf(o.walletId) === chartCurrency));
+  const sums = inCurrency.map(ops => {
+    const t = totalsByCurrency(ops, currencyOf);
+    return { income: t.income[chartCurrency] || 0, expense: t.expense[chartCurrency] || 0 };
+  });
+  const [a, b] = sums;
+  const max = Math.max(a.income, a.expense, b.income, b.expense);
+  const difference = element('div', 'pair');
+  const [now, was] = sums.map(x => x.income - x.expense);
+  difference.append(element('div', 'barHead', `Різниця: ${names[0].toLowerCase()} ${money(now, chartCurrency)}, ${names[1].toLowerCase()} ${money(was, chartCurrency)}`));
+  $('compareTotals').replaceChildren(...(ready ? [
+    comparePair('Доходи', a.income, b.income, 'income', max, names),
+    comparePair('Витрати', a.expense, b.expense, 'expense', max, names),
+    difference] : []));
+
+  // Категорії з обох періодів, найбільші зверху.
+  const rows = new Map();
+  inCurrency.forEach((ops, index) => {
+    for (const g of categoryBreakdown(ops, data.categories, currencyOf, chartKind, chartCurrency)) {
+      const item = rows.get(g.id) || { name: g.name, values: [0, 0] };
+      item.values[index] = g.total;
+      rows.set(g.id, item);
+    }
+  });
+  const sorted = [...rows.values()].sort((x, y) => Math.max(...y.values) - Math.max(...x.values));
+  const top = Math.max(0, ...sorted.flatMap(x => x.values));
+  $('compareCategories').replaceChildren(...(sorted.length ? sorted.map(item => {
+    const li = element('li', 'barRow');
+    li.append(comparePair(item.name, ...item.values, chartKind, top, names));
     return li;
-  }));
+  }) : [element('li', '', 'Немає даних за ці періоди.')]));
+
+  [['opsA', 'opsATitle', 0], ['opsB', 'opsBTitle', 1]].forEach(([list, title, index]) => {
+    $(title).textContent = `${names[index]}: операції (${lists[index].length})`;
+    $(list).replaceChildren(...datedRows(lists[index]));
+  });
 }
 
 function renderColumns(buckets, ops) {
@@ -827,6 +929,8 @@ function renderBars(ops, query) {
 
 chartForm.onchange = renderCharts;
 chartForm.onsubmit = e => e.preventDefault();
+for (const button of document.querySelectorAll('[data-mode]'))
+  button.onclick = () => { chartMode = button.dataset.mode; renderCharts(); };
 for (const button of document.querySelectorAll('[data-kind]'))
   button.onclick = () => { chartKind = button.dataset.kind; renderCharts(); };
 const shiftChart = step => { chartMonth = shiftMonth(chartMonth, chartForm.elements.period.value === 'year' ? step * 12 : step); renderCharts(); };
@@ -1008,6 +1112,11 @@ try {
 } catch { /* пошкоджений кеш курсу замінить наступне завантаження */ }
 opForm.elements.date.value = today();
 calMonth = chartMonth = today().slice(0, 7);
+const [thisMonth, lastMonth] = comparePeriods('month', today());
+chartForm.elements.aFrom.value = thisMonth.from;
+chartForm.elements.aTo.value = thisMonth.to;
+chartForm.elements.bFrom.value = lastMonth.from;
+chartForm.elements.bTo.value = lastMonth.to;
 openMonths.add(calMonth);
 render();
 updateRates();
