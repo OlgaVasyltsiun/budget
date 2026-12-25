@@ -267,6 +267,7 @@ function render() {
           save({ ...data, categories: data.categories.filter(x => x.id !== c.id) });
       });
       if (c.parentId) li.classList.add('child', 'level' + categoryDepth(c));
+      li.dataset.category = c.id;
       renameButton(li, c.name, name => {
         if (data.categories.some(x => x.id !== c.id && x.type === c.type && x.parentId === c.parentId &&
             x.name.toLowerCase() === name.toLowerCase())) return showAlert('Така категорія вже є.');
@@ -704,11 +705,11 @@ function toast(text) {
   toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 3000);
 }
 
-// Прокручуємо список гаманців до щойно доданого й ненадовго його підсвічуємо.
-function showWallet(id) {
-  $('walletSettings').closest('details').open = true;
-  const li = document.querySelector(`#walletSettings [data-wallet="${CSS.escape(id)}"]`);
+// Відкриваємо список, прокручуємо до щойно доданого й ненадовго його підсвічуємо.
+function showAdded(selector) {
+  const li = document.querySelector(selector);
   if (!li) return;
+  li.closest('details').open = true;
   li.scrollIntoView({ block: 'center', behavior: 'smooth' });
   li.classList.add('added');
   setTimeout(() => li.classList.remove('added'), 2500);
@@ -1161,7 +1162,7 @@ walletForm.onsubmit = e => {
   if (save({ ...data, wallets: [...data.wallets, item] })) {
     walletForm.reset();
     finishForm(walletForm, `Гаманець «${name}» додано`);
-    showWallet(item.id);
+    showAdded(`#walletSettings [data-wallet="${CSS.escape(item.id)}"]`);
   }
 };
 
@@ -1178,9 +1179,11 @@ categoryForm.onsubmit = e => {
     return showAlert('Така категорія вже є.');
   const item = { id: newId(), name, type };
   if (f.parentId.value) item.parentId = f.parentId.value;
+  reordering.categories = false; // звичайний список, а не режим порядку
   if (save({ ...data, categories: [...data.categories, item] })) {
     f.name.value = '';
     finishForm(categoryForm, `Категорію «${name}» додано`);
+    showAdded(`#settings [data-category="${CSS.escape(item.id)}"]`);
   }
 };
 
