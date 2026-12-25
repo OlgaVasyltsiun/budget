@@ -148,3 +148,8 @@ fieldset input { width: 100%; box-sizing: border-box; }
 .pairLine b { text-align: right; font-weight: 500; font-size: .85rem; }
 #charts i.previous { opacity: .45; }
 #compare details summary { font-weight: 600; }
+button.reorder { background: transparent; color: inherit; border: 1px solid #8886; font-size: .85rem; }
+li.moving { display: flex; align-items: center; gap: .4rem; }
+li.moving span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li.moving.groupTitle span { font-weight: 600; }
+button.arrow { background: transparent; color: inherit; border: 1px solid #8886; min-width: 2.75rem; min-height: 2.75rem; padding: 0; }

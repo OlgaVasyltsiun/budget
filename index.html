@@ -132,7 +132,8 @@
 </div>
 
 <div id="settings" hidden>
-<section class="card wallets"><h2><span aria-hidden="true">👛</span> Гаманці за групами</h2><div id="walletSettings"></div>
+<section class="card wallets"><h2><span aria-hidden="true">👛</span> Гаманці за групами</h2><button type="button" class="reorder" data-reorder="wallets">⇅ Змінити порядок</button>
+<div id="walletSettings"></div>
 <label class="defaultGroup">Показувати в «Операціях» за замовчуванням <select id="defaultGroup"></select></label>
 <details class="add"><summary>➕ Додати гаманець</summary>
 <form id="walletForm">
@@ -166,6 +167,7 @@
 <label>Всередині категорії <select name="parentId"></select></label>
 <button>Додати категорію</button>
 </form>
+<button type="button" class="reorder" data-reorder="categories">⇅ Змінити порядок</button>
 <h3>Витрати</h3><ul id="expenseCategories"></ul>
 <h3>Доходи</h3><ul id="incomeCategories"></ul>
 </details></section>
@@ -175,7 +177,7 @@
 <button type="button" id="exportBtn">Експортувати</button>
 <label class="file">Відновити з файлу <input type="file" id="importInput" accept=".json,application/json"></label>
 </section>
-<p class="version">Версія 22</p>
+<p class="version">Версія 23</p>
 </div>
 </main>
 <button type="button" id="fab" aria-label="Додати операцію">±</button>

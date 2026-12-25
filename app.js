@@ -138,18 +138,50 @@ function renameButton(li, name, rename) {
   if (remove) remove.before(button); else li.append(button);
 }
 
+const reordering = { wallets: false, categories: false };
+
+// Рядок у режимі зміни порядку: назва і дві стрілки.
+function moveRow(name, key, id, isPeer) {
+  const li = element('li', 'moving');
+  li.append(element('span', '', name));
+  const list = data[key];
+  for (const [step, sign, label] of [[-1, '↑', 'Вгору: '], [1, '↓', 'Вниз: ']]) {
+    const button = element('button', 'arrow', sign);
+    button.type = 'button';
+    button.dataset.move = `${id}:${step}`;
+    button.setAttribute('aria-label', label + name);
+    button.disabled = moveItem(list, id, step, isPeer) === list;
+    button.onclick = () => {
+      if (locked || !save({ ...data, [key]: moveItem(data[key], id, step, isPeer) })) return;
+      // Залишаємо фокус на тій самій стрілці, щоб рухати кілька разів поспіль.
+      document.querySelector(`[data-move="${CSS.escape(`${id}:${step}`)}"]`)?.focus();
+    };
+    li.append(button);
+  }
+  return li;
+}
+
+function syncReorder() {
+  for (const button of document.querySelectorAll('[data-reorder]')) {
+    const on = reordering[button.dataset.reorder];
+    button.textContent = on ? '✓ Готово' : '⇅ Змінити порядок';
+    button.setAttribute('aria-pressed', on);
+  }
+}
+
 function fill(select) {
   const old = select.value;
-  select.replaceChildren(...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  select.replaceChildren(...walletsByGroup(data.wallets, data.groups).flatMap(g => g.wallets)
+    .map(w => new Option(`${w.name} (${w.currency})`, w.id)));
   if (wallet(old)) select.value = old;
 }
 
 const category = id => data.categories.find(c => c.id === id);
 const sortedCategories = type =>
-  data.categories.filter(c => c.type === type).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+  data.categories.filter(c => c.type === type);
 
 const categoryName = c => c.parentId ? `${category(c.parentId).name} → ${c.name}` : c.name;
-// Категорії за абеткою, кожна зі своїми підкатегоріями одразу після неї.
+// Категорії в заданому порядку, кожна зі своїми підкатегоріями одразу після неї.
 const categoryTree = type => sortedCategories(type).filter(c => !c.parentId)
   .flatMap(c => [c, ...sortedCategories(type).filter(x => x.parentId === c.id)]);
 
@@ -195,6 +227,7 @@ function render() {
   $('wallets').replaceChildren(...(grouped ? [] : data.wallets.map(w => row(w.name, walletValue(w, bal.get(w.id))))));
   $('walletGroups').replaceChildren(...(grouped ? groupBlocks('home', data.wallets, bal) : []));
   $('noWallets').hidden = data.wallets.length > 0;
+  syncReorder();
   renderWalletSettings(bal);
   const newGroup = walletForm.elements.groupId.value;
   walletForm.elements.groupId.replaceChildren(...groupOptions());
@@ -202,6 +235,12 @@ function render() {
 
   for (const type of ['expense', 'income']) {
     $(type + 'Categories').replaceChildren(...categoryTree(type).map(c => {
+      if (reordering.categories) {
+        const li = moveRow(c.name, 'categories', c.id,
+          (x, item) => x.type === item.type && (x.parentId || '') === (item.parentId || ''));
+        if (c.parentId) li.classList.add('child');
+        return li;
+      }
       const li = row(c.name, '', () => {
         if (data.categories.some(x => x.parentId === c.id)) return showAlert('Спочатку видаліть підкатегорії.');
         if (data.ops.some(o => o.categoryId === c.id))
@@ -408,7 +447,7 @@ function groupBlocks(prefix, wallets, bal) {
   });
 }
 
-const sortedGroups = () => [...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+const sortedGroups = () => data.groups;
 // Поки груп немає, перший гаманець потрапить у групу «Інші».
 const groupOptions = () => data.groups.length ? sortedGroups().map(g => new Option(g.name, g.id))
   : [new Option(DEFAULT_GROUP, '')];
@@ -417,6 +456,17 @@ const groupOptions = () => data.groups.length ? sortedGroups().map(g => new Opti
 function renderWalletSettings(bal) {
   $('walletSettings').replaceChildren(...sortedGroups().map(g => {
     const wallets = data.wallets.filter(w => w.groupId === g.id);
+    if (reordering.wallets) {
+      const head = moveRow('📂 ' + g.name, 'groups', g.id, () => true);
+      head.classList.add('groupTitle');
+      const list = element('ul');
+      list.append(head, ...wallets.map(w => {
+        const li = moveRow(w.name, 'wallets', w.id, (x, item) => x.groupId === item.groupId);
+        li.classList.add('child');
+        return li;
+      }));
+      return list;
+    }
     const title = row('📂 ' + g.name, '', () => {
       if (wallets.length) return showAlert('Спочатку перенесіть гаманці в іншу групу або видаліть їх.');
       if (confirm(`Видалити групу «${g.name}»?`)) save({ ...data, groups: data.groups.filter(x => x.id !== g.id) });
@@ -929,6 +979,8 @@ function renderBars(ops, query) {
 
 chartForm.onchange = renderCharts;
 chartForm.onsubmit = e => e.preventDefault();
+for (const button of document.querySelectorAll('[data-reorder]'))
+  button.onclick = () => { reordering[button.dataset.reorder] = !reordering[button.dataset.reorder]; showAlert(''); render(); };
 for (const button of document.querySelectorAll('[data-mode]'))
   button.onclick = () => { chartMode = button.dataset.mode; renderCharts(); };
 for (const button of document.querySelectorAll('[data-kind]'))

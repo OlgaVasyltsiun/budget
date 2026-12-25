@@ -138,7 +138,7 @@ function shiftMonth(month, step) {
 
 // Гаманці за групами в порядку абетки; гаманці без групи йдуть останніми.
 function walletsByGroup(wallets, groups) {
-  const result = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+  const result = groups
     .map(g => ({ id: g.id, name: g.name, wallets: wallets.filter(w => w.groupId === g.id) }));
   result.push({ id: '', name: 'Без групи', wallets: wallets.filter(w => !w.groupId) });
   return result.filter(g => g.wallets.length);
@@ -177,6 +177,13 @@ function totalInUah(wallets, bal, rates) {
 // Кожен гаманець має бути в групі: гаманці без групи переходять у «Інші».
 function ensureGroups(data) {
   const full = { groups: [], categories: [], ...data };
+  // Порядок груп і категорій задає користувач. Старі дані один раз упорядковуємо за абеткою, як вони й показувалися.
+  if (!full.ordered) {
+    const byName = (a, b) => a.name.localeCompare(b.name, 'uk');
+    full.groups = [...full.groups].sort(byName);
+    full.categories = [...full.categories].sort(byName);
+    full.ordered = true;
+  }
   if (full.wallets.every(w => w.groupId)) return full;
   let group = full.groups.find(g => g.name === DEFAULT_GROUP);
   const groups = [...full.groups];
@@ -225,4 +232,13 @@ function comparePeriods(preset, today) {
       { from: day(y, m - 1, monday - 7), to: day(y, m - 1, monday - 1) }];
   }
   return [{ from: day(y, m - 1, 1), to: day(y, m, 0) }, { from: day(y, m - 2, 1), to: day(y, m - 1, 0) }];
+}
+
+// Міняє елемент місцями з найближчим сусідом того самого рівня: step -1 вгору, 1 вниз.
+function moveItem(list, id, step, isPeer) {
+  const item = list.find(x => x.id === id);
+  const peers = list.filter(x => isPeer(x, item));
+  const other = peers[peers.indexOf(item) + step];
+  if (!other) return list;
+  return list.map(x => x === item ? other : x === other ? item : x);
 }
