@@ -240,6 +240,28 @@ function openCategoryPicker() {
   selected?.scrollIntoView({ block: 'nearest' });
 }
 
+// Підкатегорії в налаштуваннях заховані, доки не натиснути на назву категорії.
+function foldCategory(li, c) {
+  for (let p = category(c.parentId); p; p = category(p.parentId))
+    if (!openLists.has('setcat|' + p.id)) li.hidden = true;
+  const count = data.categories.filter(x => x.parentId === c.id).length;
+  if (!count) return;
+  const key = 'setcat|' + c.id;
+  const open = openLists.has(key);
+  const label = li.querySelector('span');
+  const toggle = element('button', 'groupToggle');
+  toggle.type = 'button';
+  toggle.dataset.fold = c.id;
+  toggle.setAttribute('aria-expanded', open);
+  toggle.append(element('small', '', open ? '▾' : '▸'), element('span', '', label.textContent), element('small', '', `(${count})`));
+  toggle.onclick = () => {
+    if (!openLists.delete(key)) openLists.add(key);
+    render();
+    document.querySelector(`[data-fold="${CSS.escape(c.id)}"]`)?.focus();
+  };
+  label.replaceChildren(toggle);
+}
+
 function fillParents() {
   const select = categoryForm.elements.parentId;
   const old = select.value;
@@ -290,6 +312,7 @@ function render() {
         const li = moveRow(c.name, 'categories', c.id,
           (x, item) => x.type === item.type && (x.parentId || '') === (item.parentId || ''));
         if (c.parentId) li.classList.add('child', 'level' + categoryDepth(c));
+        foldCategory(li, c);
         return li;
       }
       const li = row(c.name, '', () => {
@@ -306,6 +329,7 @@ function render() {
             x.name.toLowerCase() === name.toLowerCase())) return showAlert('Така категорія вже є.');
         save({ ...data, categories: data.categories.map(x => x.id === c.id ? { ...x, name } : x) });
       });
+      foldCategory(li, c);
       return li;
     }));
   }
@@ -1215,6 +1239,8 @@ categoryForm.onsubmit = e => {
   const item = { id: newId(), name, type };
   if (f.parentId.value) item.parentId = f.parentId.value;
   reordering.categories = false; // звичайний список, а не режим порядку
+  // Щоб нову підкатегорію було видно, розгортаємо все над нею.
+  for (let p = category(item.parentId); p; p = category(p.parentId)) openLists.add('setcat|' + p.id);
   if (save({ ...data, categories: [...data.categories, item] })) {
     f.name.value = '';
     finishForm(categoryForm, `Категорію «${name}» додано`);
