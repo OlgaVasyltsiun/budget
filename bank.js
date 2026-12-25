@@ -42,7 +42,7 @@ function renderBankCard() {
   $('monoReady').hidden = !saved;
   $('bankBtn').hidden = !saved;
   // Кнопка виписки з'являється після першого імпорту.
-  $('raifBtn').hidden = !(data.bank || {}).raif;
+  $('statementBtn').hidden = !(data.bank?.raif || data.bank?.privat);
 }
 
 async function monoGet(path, kind, run) {
@@ -297,24 +297,83 @@ function saveImport(candidates, done, after) {
   toast(`Додано операцій: ${ops.length}`);
 }
 
-// ---- Райффайзен: імпорт файлу виписки ----
-async function readStatement(file) {
+// ---- Імпорт файлу виписки: ПриватБанк (XLSX) і Райффайзен (CSV) ----
+const BANK_NAMES = { privat: 'ПриватБанк', raif: 'Райффайзен' };
+
+// XLSX — це zip з XML. Розпаковуємо засобами браузера, без сторонніх бібліотек.
+async function unzip(buffer) {
+  const view = new DataView(buffer), files = new Map(), decoder = new TextDecoder();
+  let end = buffer.byteLength - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  let at = view.getUint32(end + 16, true);
+  for (let i = view.getUint16(end + 10, true); i > 0; i--) {
+    const method = view.getUint16(at + 10, true), size = view.getUint32(at + 20, true);
+    const nameLength = view.getUint16(at + 28, true), local = view.getUint32(at + 42, true);
+    const name = decoder.decode(new Uint8Array(buffer, at + 46, nameLength));
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    files.set(name, async () => {
+      const raw = new Blob([new Uint8Array(buffer, start, size)]);
+      return method ? new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : raw.text();
+    });
+  }
+  return files;
+}
+
+// Рядки першого аркуша як масиви текстів.
+async function xlsxRows(buffer) {
+  const files = await unzip(buffer);
+  const xml = async name => new DOMParser().parseFromString(await files.get(name)(), 'application/xml');
+  const all = (node, tag) => [...node.getElementsByTagName(tag)];
+  const text = node => all(node, 't').map(t => t.textContent).join('');
+  const shared = files.has('xl/sharedStrings.xml') ? all(await xml('xl/sharedStrings.xml'), 'si').map(text) : [];
+  const sheet = [...files.keys()].filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0];
+  return all(await xml(sheet), 'row').map(row => {
+    const cells = [];
+    all(row, 'c').forEach(c => {
+      const letters = (c.getAttribute('r') || '').match(/^[A-Z]+/);
+      const index = letters ? [...letters[0]].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1 : cells.length;
+      const value = all(c, 'v')[0]?.textContent ?? '';
+      cells[index] = c.getAttribute('t') === 's' ? shared[value] : c.getAttribute('t') === 'inlineStr' ? text(c) : value;
+    });
+    return Array.from(cells, cell => String(cell ?? '').trim());
+  });
+}
+
+// Масив виписок з файлу: по одній на картку.
+async function readStatements(file) {
   const bytes = await file.arrayBuffer();
+  const head = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+  if (head[0] === 0x50 && head[1] === 0x4b) return parsePrivat(await xlsxRows(bytes)) || [];
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
   catch { text = new TextDecoder('windows-1251').decode(bytes); }
-  return parseRaiffeisen(text);
+  const statement = parseRaiffeisen(text);
+  return statement ? [statement] : [];
+}
+
+function showStatements(statements) {
+  $('bankTitle').textContent = 'Виписка';
+  bankStatus('');
+  if (!$('bankDialog').open) $('bankDialog').showModal();
+  const found = statements.filter(s => s.operations.length);
+  if (!found.length) {
+    $('bankBody').replaceChildren(element('p', '',
+      'У файлі не знайдено операцій. Потрібна виписка з Приват24 (XLSX) або з MyRaif (CSV).'));
+    return;
+  }
+  if (found.length === 1) return showStatement(found[0]);
+  $('bankBody').replaceChildren(element('p', '', 'У файлі кілька карток. Імпортуйте їх по черзі.'), ...found.map(s => {
+    const button = element('button', 'secondary', `*${s.card} · ${s.currency} · операцій: ${s.operations.length}`);
+    button.type = 'button';
+    button.onclick = () => showStatement(s);
+    return button;
+  }));
 }
 
 function showStatement(statement) {
-  $('bankTitle').textContent = 'Райффайзен';
-  bankStatus('');
-  $('bankDialog').showModal();
-  if (!statement || !statement.operations.length) {
-    $('bankBody').replaceChildren(element('p', '', 'У файлі не знайдено операцій. Потрібна виписка з MyRaif у форматі CSV.'));
-    return;
-  }
-  const { currency: code, operations } = statement;
+  const { bank: source, key, card, currency: code, operations } = statement;
+  $('bankTitle').textContent = BANK_NAMES[source] + (card ? ' *' + card : '');
   const dates = operations.map(o => localDate(o.time)).sort();
   const select = element('select');
   select.required = true;
@@ -322,7 +381,7 @@ function showStatement(statement) {
     for (const option of [...group.children]) if (wallet(option.value).currency !== code) option.remove();
     return group;
   }).filter(group => group.children.length));
-  const saved = data.bank?.raif?.[code];
+  const saved = data.bank?.[source]?.[key];
   if (wallet(saved?.wallet)) select.value = saved.wallet;
   const since = element('input');
   since.type = 'date';
@@ -331,8 +390,8 @@ function showStatement(statement) {
   bankForm(() => {
     const walletId = select.value;
     if (!wallet(walletId)) return bankStatus('Виберіть гаманець.');
-    const raif = { ...data.bank?.raif, [code]: { wallet: walletId, since: since.value } };
-    if (!save({ ...data, bank: { ...data.bank, raif } })) return;
+    const choices = { ...data.bank?.[source], [key]: { wallet: walletId, since: since.value } };
+    if (!save({ ...data, bank: { ...data.bank, [source]: choices } })) return;
     renderBankCard();
     bankStatus('');
     const items = operations.filter(o => localDate(o.time) >= since.value)
@@ -369,14 +428,14 @@ function showBalanceCheck(statement, walletId, message) {
   $('bankBody').replaceChildren(...parts, done);
 }
 
-$('raifFile').onchange = async e => {
+$('statementFile').onchange = async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  try { showStatement(await readStatement(file)); }
+  try { showStatements(await readStatements(file)); }
   catch { showAlert('Не вдалося прочитати файл.'); }
 };
-$('raifBtn').onclick = () => $('raifFile').click();
+$('statementBtn').onclick = () => $('statementFile').click();
 
 $('monoForm').onsubmit = async e => {
   e.preventDefault();
@@ -401,7 +460,7 @@ $('monoRemove').onclick = () => {
   renderBankCard();
 };
 $('monoOpen').onclick = $('bankBtn').onclick = openBank;
-$('raifOpen').onclick = () => $('raifFile').click();
+$('statementOpen').onclick = () => $('statementFile').click();
 $('bankClose').onclick = () => $('bankDialog').close();
 $('bankDialog').onclose = () => { monoRun++; };
 renderBankCard();

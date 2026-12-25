@@ -397,6 +397,45 @@ function parseRaiffeisen(text) {
     o.id = n ? `${key}#${n}` : key;
     o.operationAmount = o.amount;
   }
-  return { currency: currencyCode, endBalance: minor(info('Баланс на кінець періоду')),
+  return { bank: 'raif', key: currencyCode, currency: currencyCode, endBalance: minor(info('Баланс на кінець періоду')),
     startBalance: minor(info('Баланс на початок періоду')), operations };
+}
+
+// ---- ПриватБанк: рядки виписки XLSX з Приват24 ----
+// Повертає по одній виписці на кожну картку у файлі або null, якщо це не виписка.
+function parsePrivat(rows) {
+  const head = rows.findIndex(r => r[0] === 'Дата' && r.includes('Опис операції'));
+  if (head < 0) return null;
+  const column = name => rows[head].findIndex(cell => String(cell || '').startsWith(name));
+  const col = {
+    category: column('Категорія'), card: column('Картка'), details: column('Опис операції'),
+    amount: column('Сума в валюті картки'), currency: column('Валюта картки'), balance: column('Залишок')
+  };
+  if (col.amount < 0 || col.currency < 0) return null;
+  const minor = value => {
+    const s = String(value ?? '').replace(/\s/g, '').replace(',', '.');
+    return s && Number.isFinite(Number(s)) ? Math.round(Number(s) * 100) : null;
+  };
+  const statements = new Map();
+  const counts = new Map();
+  for (const r of rows.slice(head + 1)) {
+    const m = /^(\d\d)\.(\d\d)\.(\d{4})(?:\s+(\d\d):(\d\d)(?::(\d\d))?)?$/.exec(r[0] || '');
+    const amount = minor(r[col.amount]);
+    if (!m || !amount) continue;
+    const currency = r[col.currency] || 'UAH';
+    const card = String(r[col.card] || '').replace(/\s/g, '').slice(-4);
+    const key = `${currency}:${card}`;
+    if (!statements.has(key))
+      statements.set(key, { bank: 'privat', key, card, currency, endBalance: minor(r[col.balance]), operations: [] });
+    const description = [r[col.category], r[col.details]].filter(Boolean).join(': ');
+    let id = `privat:${key}:${r[0]}:${amount}:${r[col.details] || ''}`;
+    const n = counts.get(id) || 0;
+    counts.set(id, n + 1);
+    if (n) id += '#' + n;
+    statements.get(key).operations.push({
+      id, time: Math.floor(new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0)).getTime() / 1000),
+      description, mcc: 0, amount, operationAmount: amount
+    });
+  }
+  return [...statements.values()];
 }
