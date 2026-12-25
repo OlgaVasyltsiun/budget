@@ -3,6 +3,7 @@
 // GBP більше не пропонується, але старі гаманці й копії з ним мають відкриватися.
 const CURRENCIES = ['UAH', 'USD', 'EUR', 'PLN', 'GBP'];
 const RATE_CURRENCIES = ['USD', 'EUR', 'PLN'];
+const CATEGORY_LEVELS = 3;
 const DEFAULT_GROUP = 'Інші';
 
 function parseAmount(text) {
@@ -54,9 +55,16 @@ function isValid(d) {
           (c.type !== 'expense' && c.type !== 'income')) return false;
       categories.set(c.id, c.type);
     }
-    // Підкатегорія може лежати лише в категорії верхнього рівня того самого типу.
-    const top = new Map(d.categories.filter(c => c.parentId === undefined).map(c => [c.id, c.type]));
-    if (!d.categories.every(c => c.parentId === undefined || top.get(c.parentId) === c.type)) return false;
+    // Не більше трьох рівнів; увесь ланцюжок батьків існує і має той самий тип.
+    const byId = new Map(d.categories.map(c => [c.id, c]));
+    const fits = c => {
+      for (let node = c, depth = 1; node.parentId !== undefined; depth++) {
+        node = byId.get(node.parentId);
+        if (!node || node.type !== c.type || depth >= CATEGORY_LEVELS) return false;
+      }
+      return true;
+    };
+    if (!d.categories.every(fits)) return false;
   }
   const positive = n => Number.isSafeInteger(n) && n > 0;
   return d.ops.every(o => o && typeof o.id === 'string' && ids.has(o.walletId) && positive(o.amount) &&
@@ -99,27 +107,26 @@ function totalsByCurrency(ops, currencyOf) {
 // Суми за категоріями; сума категорії включає її підкатегорії.
 function categoryBreakdown(ops, categories, currencyOf, type, currency) {
   const byId = new Map(categories.map(c => [c.id, c]));
-  const groups = new Map();
+  const own = new Map(), totals = new Map();
+  const add = (map, id, amount) => map.set(id, (map.get(id) || 0) + amount);
   for (const o of ops) {
     if (o.type !== type || currencyOf(o.walletId) !== currency) continue;
-    const c = byId.get(o.categoryId);
-    const topId = c ? (c.parentId || c.id) : '';
-    const group = groups.get(topId) || { id: topId, name: topId ? byId.get(topId).name : 'Без категорії', total: 0, children: new Map() };
-    groups.set(topId, group);
-    group.total += o.amount;
-    const id = c ? c.id : '';
-    const child = group.children.get(id) || { id, name: c && c.parentId ? c.name : 'без підкатегорії', total: 0 };
-    group.children.set(id, child);
-    child.total += o.amount;
+    let c = byId.get(o.categoryId);
+    add(own, c ? c.id : '', o.amount);
+    if (!c) add(totals, '', o.amount);
+    // Сума підкатегорії входить і в усі категорії над нею.
+    for (; c; c = byId.get(c.parentId)) add(totals, c.id, o.amount);
   }
   const bySum = (a, b) => b.total - a.total;
-  return [...groups.values()].sort(bySum).map(g => ({
-    id: g.id,
-    name: g.name,
-    total: g.total,
+  const node = (id, name) => {
+    const children = categories.filter(c => id && c.parentId === id && totals.has(c.id)).map(c => node(c.id, c.name));
     // Один рядок «без підкатегорії» повторював би суму самої категорії.
-    children: g.children.size === 1 && g.children.has(g.id) ? [] : [...g.children.values()].sort(bySum)
-  }));
+    if (children.length && own.has(id)) children.push({ id, name: 'без підкатегорії', total: own.get(id), children: [] });
+    return { id, name, total: totals.get(id), children: children.sort(bySum) };
+  };
+  const top = categories.filter(c => !c.parentId && totals.has(c.id)).map(c => node(c.id, c.name));
+  if (totals.has('')) top.push(node('', 'Без категорії'));
+  return top.sort(bySum);
 }
 
 // Повні тижні (з понеділка), що покривають місяць «РРРР-ММ», разом із днями сусідніх місяців.
@@ -241,4 +248,9 @@ function moveItem(list, id, step, isPeer) {
   const other = peers[peers.indexOf(item) + step];
   if (!other) return list;
   return list.map(x => x === item ? other : x === other ? item : x);
+}
+
+// Категорія разом з усіма вкладеними в неї.
+function categoryIds(categories, id) {
+  return [id, ...categories.filter(c => c.parentId === id).flatMap(c => categoryIds(categories, c.id))];
 }

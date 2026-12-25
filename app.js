@@ -193,10 +193,11 @@ const category = id => data.categories.find(c => c.id === id);
 const sortedCategories = type =>
   data.categories.filter(c => c.type === type);
 
-const categoryName = c => c.parentId ? `${category(c.parentId).name} → ${c.name}` : c.name;
+const categoryName = c => c.parentId ? `${categoryName(category(c.parentId))} → ${c.name}` : c.name;
+const categoryDepth = c => c.parentId ? categoryDepth(category(c.parentId)) + 1 : 0;
 // Категорії в заданому порядку, кожна зі своїми підкатегоріями одразу після неї.
-const categoryTree = type => sortedCategories(type).filter(c => !c.parentId)
-  .flatMap(c => [c, ...sortedCategories(type).filter(x => x.parentId === c.id)]);
+const categoryTree = (type, parentId) => sortedCategories(type).filter(c => c.parentId === parentId)
+  .flatMap(c => [c, ...categoryTree(type, c.id)]);
 
 function fillCategories() {
   const select = opForm.elements.categoryId;
@@ -209,8 +210,11 @@ function fillCategories() {
 function fillParents() {
   const select = categoryForm.elements.parentId;
   const old = select.value;
-  const list = sortedCategories(categoryForm.elements.type.value).filter(c => !c.parentId);
-  select.replaceChildren(new Option('— це основна категорія —', ''), ...list.map(c => new Option(c.name, c.id)));
+  // Витрати мають три рівні, доходи — два.
+  const type = categoryForm.elements.type.value;
+  const deepest = type === 'expense' ? CATEGORY_LEVELS - 2 : 0;
+  const list = categoryTree(type).filter(c => categoryDepth(c) <= deepest);
+  select.replaceChildren(new Option('— це основна категорія —', ''), ...list.map(c => new Option(categoryName(c), c.id)));
   if (list.some(c => c.id === old)) select.value = old;
 }
 
@@ -252,7 +256,7 @@ function render() {
       if (reordering.categories) {
         const li = moveRow(c.name, 'categories', c.id,
           (x, item) => x.type === item.type && (x.parentId || '') === (item.parentId || ''));
-        if (c.parentId) li.classList.add('child');
+        if (c.parentId) li.classList.add('child', 'level' + categoryDepth(c));
         return li;
       }
       const li = row(c.name, '', () => {
@@ -262,7 +266,7 @@ function render() {
         if (confirm(`Видалити категорію «${categoryName(c)}»?`))
           save({ ...data, categories: data.categories.filter(x => x.id !== c.id) });
       });
-      if (c.parentId) li.classList.add('child');
+      if (c.parentId) li.classList.add('child', 'level' + categoryDepth(c));
       renameButton(li, c.name, name => {
         if (data.categories.some(x => x.id !== c.id && x.type === c.type && x.parentId === c.parentId &&
             x.name.toLowerCase() === name.toLowerCase())) return showAlert('Така категорія вже є.');
@@ -360,38 +364,38 @@ function categoryList(ops, type, currencyCode, period) {
     button.onclick = () => openCategory({ ...period, type, currency: currencyCode, ids, title });
     return button;
   };
-  for (const group of categoryBreakdown(ops, data.categories, currencyOf, type, currencyCode)) {
-    const li = element('li', 'cat');
-    // Уся категорія разом із підкатегоріями; порожній id означає «Без категорії».
-    const ids = group.id ? [group.id, ...data.categories.filter(c => c.parentId === group.id).map(c => c.id)] : [''];
-    const main = link(group.name, group.total, ids, group.name);
+  // Рядок категорії; вкладені в неї розгортаються тим самим способом на кожному рівні.
+  const item = (node, path, ids, nested) => {
+    const li = element('li', nested ? 'cat child' : 'cat');
+    const main = link((nested ? '↳ ' : '') + node.name, node.total, ids, path);
     li.append(main);
-    if (group.children.length) {
-      const key = ['sub', period.scope, type, currencyCode, group.id].join('|');
-      const count = group.children.filter(c => c.id !== group.id).length;
-      const children = element('ul', 'subs');
-      children.append(...group.children.map(child => {
-        const item = element('li', 'cat child');
-        item.append(link('↳ ' + child.name, child.total, [child.id], `${group.name} → ${child.name}`));
-        return item;
-      }));
-      const toggle = element('button', 'toggle');
-      toggle.type = 'button';
-      toggle.setAttribute('aria-label', 'Підкатегорії: ' + group.name);
-      const sync = () => {
-        const open = openLists.has(key);
-        toggle.textContent = `${open ? '▾' : '▸'} ${count}`;
-        toggle.setAttribute('aria-expanded', open);
-        children.hidden = !open;
-      };
-      toggle.onclick = () => { if (!openLists.delete(key)) openLists.add(key); sync(); };
-      sync();
-      main.querySelector('span').append(element('small', '', 'підкатегорії'));
-      li.prepend(toggle);
-      li.append(children);
-    }
-    list.append(li);
-  }
+    if (!node.children.length) return li;
+    const key = ['sub', period.scope, type, currencyCode, node.id].join('|');
+    const count = node.children.filter(c => c.id !== node.id).length;
+    const children = element('ul', 'subs');
+    // Дочірній рядок із тим самим id — це суми, записані прямо в цю категорію.
+    children.append(...node.children.map(child => child.id === node.id
+      ? item(child, `${path} → ${child.name}`, [child.id], true)
+      : item(child, `${path} → ${child.name}`, categoryIds(data.categories, child.id), true)));
+    const toggle = element('button', 'toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', 'Підкатегорії: ' + node.name);
+    const sync = () => {
+      const open = openLists.has(key);
+      toggle.textContent = `${open ? '▾' : '▸'} ${count}`;
+      toggle.setAttribute('aria-expanded', open);
+      children.hidden = !open;
+    };
+    toggle.onclick = () => { if (!openLists.delete(key)) openLists.add(key); sync(); };
+    sync();
+    main.querySelector('span').append(element('small', '', 'підкатегорії'));
+    li.prepend(toggle);
+    li.append(children);
+    return li;
+  };
+  // Порожній id означає «Без категорії».
+  for (const group of categoryBreakdown(ops, data.categories, currencyOf, type, currencyCode))
+    list.append(item(group, group.name, group.id ? categoryIds(data.categories, group.id) : [''], false));
   return list;
 }
 
@@ -1039,7 +1043,7 @@ function renderBars(ops, query) {
     bar.style.width = `${group.total / groups[0].total * 100}%`;
     track.append(bar);
     button.append(head, track);
-    const ids = group.id ? [group.id, ...data.categories.filter(c => c.parentId === group.id).map(c => c.id)] : [''];
+    const ids = group.id ? categoryIds(data.categories, group.id) : [''];
     button.onclick = () => openCategory({ ...query, type: chartKind, currency: chartCurrency, ids, title: group.name });
     li.append(button);
     return li;
