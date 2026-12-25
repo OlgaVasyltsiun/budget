@@ -186,3 +186,31 @@ function ensureGroups(data) {
   }
   return { ...full, groups, wallets: full.wallets.map(w => w.groupId ? w : { ...w, groupId: group.id }) };
 }
+
+// Ділить період на стовпчики графіка: дні, тижні, місяці або роки залежно від довжини.
+function chartBuckets(from, to) {
+  const date = iso => new Date(iso + 'T00:00:00Z');
+  const iso = d => d.toISOString().slice(0, 10);
+  const days = Math.round((date(to) - date(from)) / 86400000) + 1;
+  if (!(days > 0)) return [];
+  const months = (date(to).getUTCFullYear() - date(from).getUTCFullYear()) * 12 + date(to).getUTCMonth() - date(from).getUTCMonth() + 1;
+  const unit = days <= 10 ? 'day' : days <= 70 ? 'week' : months <= 24 ? 'month' : 'year';
+  const short = d => `${d.slice(8)}.${d.slice(5, 7)}`;
+  const names = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'];
+  const result = [];
+  for (let start = from; start <= to;) {
+    const d = date(start);
+    const y = d.getUTCFullYear(), m = d.getUTCMonth();
+    const next = unit === 'day' ? new Date(Date.UTC(y, m, d.getUTCDate() + 1))
+      : unit === 'week' ? new Date(Date.UTC(y, m, d.getUTCDate() + 7 - (d.getUTCDay() + 6) % 7))
+      : unit === 'month' ? new Date(Date.UTC(y, m + 1, 1))
+      : new Date(Date.UTC(y + 1, 0, 1));
+    const last = iso(new Date(next - 86400000));
+    const end = last < to ? last : to;
+    const label = unit === 'year' ? String(y) : unit === 'month' ? names[m]
+      : unit === 'day' || start === end ? short(start) : `${start.slice(8)}–${end.slice(8)}`;
+    result.push({ from: start, to: end, label });
+    start = iso(next);
+  }
+  return result;
+}

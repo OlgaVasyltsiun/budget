@@ -17,7 +17,7 @@ summary { padding: .6rem 0; }
 nav { display: flex; gap: .5rem; margin-bottom: 1rem; }
 nav button { flex: 1; background: transparent; color: inherit; border: 1px solid #8886; }
 nav button[aria-pressed="true"] { background: #1f6f5c; color: #fff; border-color: #1f6f5c; }
-nav button { flex: 1 1 auto; padding-inline: .2rem; font-size: .85rem; white-space: nowrap; min-width: 0; }
+nav button { flex: 1 1 auto; padding-inline: .2rem; font-size: .78rem; white-space: nowrap; min-width: 0; }
 button.secondary { background: transparent; color: inherit; border: 1px solid #8886; }
 .balance { margin: .75rem 0; }
 details.group summary { display: flex; gap: .5rem; border-bottom: 1px solid #8884; }
@@ -114,3 +114,26 @@ li.cat, #months .weekCategories li.cat { display: flex; flex-wrap: wrap; align-i
 .cat > .toggle { min-width: 2.75rem; min-height: 2.25rem; padding: .2rem .4rem; background: #8883; color: CanvasText; }
 .cat > ul.subs { flex-basis: 100%; margin-left: .4rem; padding-left: .5rem; border-left: 3px solid #8886; }
 #sheetPeriod { margin: .2rem 0; opacity: .7; }
+.chips { display: flex; justify-content: center; gap: .5rem; margin: .4rem 0; }
+.chips button { padding: .25rem .8rem; background: transparent; color: inherit; border: 1px solid #8886; font-size: .85rem; }
+.chips button[aria-pressed="true"] { background: #1f6f5c; color: #fff; }
+.legend { margin: 0; font-size: .85rem; }
+.key { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-left: .6rem; }
+.key.income, #charts i.income { background: #2a78d6; }
+.key.expense, #charts i.expense { background: #e34948; }
+@media (prefers-color-scheme: dark) { .key.income, #charts i.income { background: #3987e5; } .key.expense, #charts i.expense { background: #e66767; } }
+#chartMax, #columnInfo { font-size: .8rem; opacity: .7; margin: .4rem 0; }
+#columns { display: flex; gap: 2px; }
+button.column { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0; background: transparent; color: CanvasText; border: 0; border-radius: 0; }
+.plot { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 9rem; border-bottom: 1px solid #8886; }
+.plot i { flex: 1; max-width: 1.1rem; border-radius: 4px 4px 0 0; }
+.column small { font-size: .62rem; text-align: center; white-space: nowrap; overflow: hidden; }
+li.barRow { display: block; border: 0; padding: 0; }
+.barButton { display: block; width: 100%; padding: .4rem 0; background: transparent; color: CanvasText; border: 0; border-radius: 0; text-align: left; }
+.barHead { display: flex; gap: .5rem; }
+.barHead span { flex: 1; overflow-wrap: anywhere; }
+.barHead b { font-weight: 500; font-size: .9rem; }
+.track { display: block; margin-top: .25rem; }
+.track i { display: block; height: .6rem; border-radius: 0 4px 4px 0; }
+#chartOpsBox { margin-top: 1rem; }
+#chartOpsBox summary { font-weight: 600; }

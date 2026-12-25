@@ -9,6 +9,11 @@ const opForm = $('opForm');
 const walletForm = $('walletForm');
 const categoryForm = $('categoryForm');
 const filterForm = $('filterForm');
+const chartForm = $('chartForm');
+let chartMonth = '';
+let chartCurrency = 'UAH';
+let chartKind = 'expense';
+let applyChartGroup = true;
 const groupForm = $('groupForm');
 let view = 'calendar';
 let calMonth = '';
@@ -218,6 +223,7 @@ function render() {
   $('defaultGroup').replaceChildren(new Option('Усі гаманці', ''), ...sortedGroups().map(g => new Option(g.name, g.id)));
   $('defaultGroup').value = data.groups.some(g => g.id === data.defaultGroupId) ? data.defaultGroupId : '';
   renderOps();
+  renderCharts();
   fill(opForm.elements.walletId);
   fill(opForm.elements.toWalletId);
   syncForm();
@@ -471,8 +477,7 @@ const weekday = iso => new Intl.DateTimeFormat('uk-UA', { weekday: 'short', time
 const dayMonth = iso => `${iso.slice(8)}.${iso.slice(5, 7)}`;
 const newestFirst = ops => [...ops].reverse().sort((a, b) => b.date.localeCompare(a.date));
 // У фільтрі можна вибрати всі гаманці, групу («g:…») або один гаманець.
-function selectedWallets() {
-  const value = filterForm.elements.walletId.value;
+function selectedWallets(value = filterForm.elements.walletId.value) {
   if (!value) return null;
   if (!value.startsWith('g:')) return new Set([value]);
   return new Set(data.wallets.filter(w => w.groupId === value.slice(2)).map(w => w.id));
@@ -616,7 +621,10 @@ function renderSheet() {
   let ops;
   if (sheetCategory) {
     const { from, to, type, currency: code, ids, title } = sheetCategory;
-    ops = filtered(from, to).filter(o => o.type === type && currencyOf(o.walletId) === code && ids.includes(o.categoryId || ''));
+    // Графіки мають власний вибір гаманців, тому передають його разом із категорією.
+    const { walletIds } = sheetCategory;
+    const base = walletIds === undefined ? filtered(from, to) : filterOps(data.ops, { walletIds, from, to });
+    ops = base.filter(o => o.type === type && currencyOf(o.walletId) === code && ids.includes(o.categoryId || ''));
     const dates = [from && 'з ' + shortDate(from), to && 'по ' + shortDate(to)].filter(Boolean).join(' ');
     // Кінець місяця записаний як 31-ше, тому для місяця пишемо його назву.
     const month = from.endsWith('-01') && to === from.slice(0, 8) + '31';
@@ -721,6 +729,110 @@ function renderOps() {
   renderSheet();
 }
 
+function renderCharts() {
+  const f = chartForm.elements;
+  const select = f.walletId, old = select.value;
+  select.replaceChildren(new Option('Усі гаманці', ''),
+    ...sortedGroups().map(g => new Option('Група: ' + g.name, 'g:' + g.id)),
+    ...data.wallets.map(w => new Option(`${w.name} (${w.currency})`, w.id)));
+  select.value = applyChartGroup && data.defaultGroupId ? 'g:' + data.defaultGroupId : old;
+  if (select.selectedIndex < 0) select.value = '';
+  applyChartGroup = false;
+  const walletIds = selectedWallets(select.value);
+
+  const period = f.period.value;
+  for (const el of chartForm.querySelectorAll('.range')) el.hidden = period !== 'custom';
+  $('chartNav').hidden = period !== 'month' && period !== 'year';
+  const year = chartMonth.slice(0, 4);
+  $('chartTitle').textContent = period === 'year' ? year : monthName(chartMonth);
+  const range = period === 'month' ? { from: chartMonth + '-01', to: chartMonth + '-31' }
+    : periodRange(period, chartMonth + '-01', f.from.value, f.to.value);
+  const ops = filterOps(data.ops, { walletIds, ...range });
+
+  const currencies = [...new Set(ops.filter(o => o.type !== 'transfer').map(o => currencyOf(o.walletId)))]
+    .sort((a, b) => (b === 'UAH') - (a === 'UAH'));
+  if (!currencies.includes(chartCurrency)) chartCurrency = currencies[0] || 'UAH';
+  $('chartCurrencies').replaceChildren(...(currencies.length < 2 ? [] : currencies.map(c => {
+    const button = element('button', '', c);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', c === chartCurrency);
+    button.onclick = () => { chartCurrency = c; renderCharts(); };
+    return button;
+  })));
+  const inCurrency = ops.filter(o => currencyOf(o.walletId) === chartCurrency);
+
+  // Межі стовпчиків: для «Увесь час» і порожніх дат беремо перший та останній запис.
+  const dates = ops.map(o => o.date).sort();
+  const lastDay = `${chartMonth}-${String(new Date(Date.UTC(+year, +chartMonth.slice(5), 0)).getUTCDate()).padStart(2, '0')}`;
+  const from = range.from || dates[0] || today();
+  const to = period === 'month' ? lastDay : range.to || dates[dates.length - 1] || today();
+  renderColumns(chartBuckets(from, to), inCurrency);
+  renderBars(inCurrency, { ...range, walletIds });
+
+  $('chartOpsTitle').textContent = `Список операцій (${ops.length})`;
+  $('chartOps').replaceChildren(...newestFirst(ops).map(o => {
+    const li = opRow(o);
+    li.firstChild.textContent = `${shortDate(o.date)} · ${li.firstChild.textContent}`;
+    return li;
+  }));
+}
+
+function renderColumns(buckets, ops) {
+  const sums = buckets.map(b => ({ ...b, ...totalsByCurrency(ops.filter(o => o.date >= b.from && o.date <= b.to), currencyOf) }));
+  const value = (b, type) => b[type][chartCurrency] || 0;
+  const max = Math.max(0, ...sums.flatMap(b => [value(b, 'income'), value(b, 'expense')]));
+  $('chartMax').textContent = max ? `Найвищий стовпчик: ${money(max, chartCurrency)}` : 'За цей період доходів і витрат немає.';
+  $('columnInfo').textContent = max ? 'Натисніть на стовпчик, щоб побачити суми.' : '';
+  $('columns').replaceChildren(...(max ? sums.map(b => {
+    const button = element('button', 'column');
+    button.type = 'button';
+    const info = `${b.label}: доходи ${money(value(b, 'income'), chartCurrency)}, витрати ${money(value(b, 'expense'), chartCurrency)}`;
+    button.setAttribute('aria-label', info);
+    const plot = element('span', 'plot');
+    for (const type of ['income', 'expense']) {
+      const bar = element('i', type);
+      // Ненульова сума має бути видною, навіть якщо вона мізерна поруч із найбільшою.
+      bar.style.height = value(b, type) ? `${Math.max(2, value(b, type) / max * 100)}%` : '0';
+      plot.append(bar);
+    }
+    button.append(plot, element('small', '', b.label));
+    button.onclick = () => { $('columnInfo').textContent = info; };
+    return button;
+  }) : []));
+}
+
+function renderBars(ops, query) {
+  for (const button of document.querySelectorAll('[data-kind]'))
+    button.setAttribute('aria-pressed', button.dataset.kind === chartKind);
+  const groups = categoryBreakdown(ops, data.categories, currencyOf, chartKind, chartCurrency);
+  const total = groups.reduce((sum, g) => sum + g.total, 0);
+  $('bars').replaceChildren(...(groups.length ? groups.map(group => {
+    const li = element('li', 'barRow');
+    const button = element('button', 'barButton');
+    button.type = 'button';
+    const head = element('span', 'barHead');
+    head.append(element('span', '', group.name),
+      element('b', '', `${money(group.total, chartCurrency)} · ${Math.round(group.total / total * 100)}%`));
+    const track = element('span', 'track');
+    const bar = element('i', chartKind);
+    bar.style.width = `${group.total / groups[0].total * 100}%`;
+    track.append(bar);
+    button.append(head, track);
+    const ids = group.id ? [group.id, ...data.categories.filter(c => c.parentId === group.id).map(c => c.id)] : [''];
+    button.onclick = () => openCategory({ ...query, type: chartKind, currency: chartCurrency, ids, title: group.name });
+    li.append(button);
+    return li;
+  }) : [element('li', '', 'Немає даних за цей період.')]));
+}
+
+chartForm.onchange = renderCharts;
+chartForm.onsubmit = e => e.preventDefault();
+for (const button of document.querySelectorAll('[data-kind]'))
+  button.onclick = () => { chartKind = button.dataset.kind; renderCharts(); };
+const shiftChart = step => { chartMonth = shiftMonth(chartMonth, chartForm.elements.period.value === 'year' ? step * 12 : step); renderCharts(); };
+$('chartPrev').onclick = () => shiftChart(-1);
+$('chartNext').onclick = () => shiftChart(1);
+
 function setView(next) {
   view = next;
   for (const button of document.querySelectorAll('[data-view]'))
@@ -784,8 +896,8 @@ $('defaultGroup').onchange = () => {
   if (locked) return;
   const next = { ...data, defaultGroupId: $('defaultGroup').value };
   if (!next.defaultGroupId) delete next.defaultGroupId;
-  applyDefaultGroup = true;
-  filterForm.elements.walletId.value = '';
+  applyDefaultGroup = applyChartGroup = true;
+  filterForm.elements.walletId.value = chartForm.elements.walletId.value = '';
   save(next);
 };
 
@@ -895,7 +1007,7 @@ try {
   if (saved && saved.rates) nbu = saved;
 } catch { /* пошкоджений кеш курсу замінить наступне завантаження */ }
 opForm.elements.date.value = today();
-calMonth = today().slice(0, 7);
+calMonth = chartMonth = today().slice(0, 7);
 openMonths.add(calMonth);
 render();
 updateRates();
