@@ -637,6 +637,40 @@ function groupTotal(wallets, bal) {
   return (wallets.some(w => w.currency !== 'UAH') ? '≈ ' : '') + money(uah, 'UAH');
 }
 
+const GROUP_COLORS = ['Червоний', 'Помаранчевий', 'Жовтий', 'Зелений', 'Бірюзовий', 'Синій', 'Фіолетовий', 'Рожевий'];
+function paintGroup(el, groupId) {
+  const color = data.groups.find(g => g.id === groupId)?.color;
+  if (GROUP_COLORS[color - 1]) el.classList.add('painted', 'gc' + color);
+}
+
+// Кнопка 🎨 відкриває під назвою групи ряд кольорів.
+function colorButton(li, g) {
+  const button = element('button', 'del', '🎨');
+  button.type = 'button';
+  button.setAttribute('aria-label', 'Колір групи ' + g.name);
+  button.setAttribute('aria-expanded', 'false');
+  const swatches = element('div', 'swatches');
+  swatches.hidden = true;
+  swatches.append(...['Без кольору', ...GROUP_COLORS].map((label, color) => {
+    const swatch = element('button', color ? 'swatch gc' + color : 'swatch', color ? '' : '∅');
+    swatch.type = 'button';
+    swatch.setAttribute('aria-label', label);
+    swatch.setAttribute('aria-pressed', (g.color || 0) === color);
+    swatch.onclick = () => save({ ...data, groups: data.groups.map(x => {
+      if (x.id !== g.id) return x;
+      const { color: old, ...rest } = x;
+      return color ? { ...rest, color } : rest;
+    }) });
+    return swatch;
+  }));
+  button.onclick = () => {
+    swatches.hidden = !swatches.hidden;
+    button.setAttribute('aria-expanded', !swatches.hidden);
+  };
+  li.querySelector('.del').before(button);
+  li.append(swatches);
+}
+
 function groupBlocks(prefix, wallets, bal) {
   return walletsByGroup(wallets, data.groups).map(group => {
     const key = prefix + ':' + group.id;
@@ -652,6 +686,7 @@ function groupBlocks(prefix, wallets, bal) {
       return li;
     }));
     details.append(summary, list);
+    paintGroup(details, group.id);
     return details;
   });
 }
@@ -696,6 +731,7 @@ function renderWalletSettings(bal) {
       });
       list.append(head, ...rows);
       foldGroup(head, rows, g.id, groupTotal(wallets, bal));
+      paintGroup(list, g.id);
       return list;
     }
     const title = row('📂 ' + g.name, '', () => {
@@ -736,8 +772,10 @@ function renderWalletSettings(bal) {
       renameButton(li, w.name, name => save({ ...data, wallets: data.wallets.map(x => x.id === w.id ? { ...x, name } : x) }));
       return li;
     });
+    colorButton(title, g);
     list.append(title, ...rows);
     foldGroup(title, rows, g.id, groupTotal(wallets, bal));
+    paintGroup(list, g.id);
     return list;
   }));
 }
